@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#123d3a">
-<title>مینادنت | مدیریت کلینیک</title>
+<title>آتادنت | مدیریت کلینیک</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
@@ -32,7 +32,7 @@ main{padding:24px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex
 <body>
 <section id="authView" class="auth-wrap">
  <div class="auth-card">
-  <div class="brand"><div class="brand-mark">م</div><div><h1>مینادنت</h1><p>سامانه مدیریت کلینیک دندان‌پزشکی</p></div></div>
+  <div class="brand"><div class="brand-mark">م</div><div><h1>آتادنت</h1><p>سامانه مدیریت کلینیک دندان‌پزشکی</p></div></div>
   <h2 id="authTitle">ورود به حساب</h2><p class="sub" id="authSub">برای ادامه، اطلاعات حساب خود را وارد کنید.</p>
   <div id="signupName" class="field hidden"><label>نام و نام خانوادگی</label><input id="fullName" autocomplete="name" placeholder="نام شما"></div>
   <div class="field"><label>ایمیل</label><input id="email" type="email" autocomplete="username" placeholder="name@example.com"></div>
@@ -47,7 +47,7 @@ main{padding:24px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex
 </section>
 
 <section id="appView" class="app hidden">
- <header class="topbar"><div class="topbrand"><div class="brand-mark">م</div><span>مینادنت</span></div><div class="userbox"><span id="userLabel"></span><button class="btn ghost small" id="logoutBtn">خروج</button></div></header>
+ <header class="topbar"><div class="topbrand"><div class="brand-mark">م</div><span>آتادنت</span></div><div class="userbox"><span id="userLabel"></span><button class="btn ghost small" id="logoutBtn">خروج</button></div></header>
  <div class="layout">
   <aside class="sidebar" id="sideNav"></aside>
   <main>
@@ -83,7 +83,7 @@ const dateFa = d => d ? new Date(d).toLocaleDateString('fa-IR') : '—';
 function setMsg(el,text,type=''){el.textContent=text;el.className='msg '+type}
 function showAuth(mode='login'){ $('authView').classList.remove('hidden');$('appView').classList.add('hidden');authMode(mode)}
 let authModeNow='login';
-function authMode(m){authModeNow=m;$('authTitle').textContent=m==='signup'?'ساخت حساب کاربری':m==='reset'?'بازیابی رمز عبور':'ورود به حساب';$('authSub').textContent=m==='signup'?'حساب کاربری خود را بسازید.':m==='reset'?'ایمیل حساب را وارد کنید.':'برای ادامه، اطلاعات حساب خود را وارد کنید.';$('signupName').classList.toggle('hidden',m!=='signup');$('confirmWrap').classList.toggle('hidden',m!=='signup');$('password').classList.toggle('hidden',m==='reset');$('authAction').textContent=m==='signup'?'ثبت‌نام':m==='reset'?'ارسال لینک بازیابی':'ورود';setMsg($('authMsg'),'')}
+function authMode(m){authModeNow=m;$('authTitle').textContent=m==='signup'?'ساخت حساب کاربری':m==='reset'?'بازیابی رمز عبور':'ورود به حساب';$('authSub').textContent=m==='signup'?'حساب کاربری خود را بسازید.':m==='reset'?'ایمیل حساب را وارد کنید.':'برای ادامه، اطلاعات حساب خود را وارد کنید.';$('signupName').classList.toggle('hidden',m!=='signup');$('confirmWrap').classList.toggle('hidden',m!=='signup');$('password').classList.toggle('hidden',m==='reset');$('authAction').textContent=m==='signup'?'ثبت‌نام':m==='reset'?'ارسال لینک بازیابی':'ورود';$('showSignup').classList.toggle('hidden',m==='signup');$('showLogin').classList.toggle('hidden',m==='login');setMsg($('authMsg'),'')}
 $('showSignup').onclick=()=>authMode('signup');$('showLogin').onclick=()=>authMode('login');$('forgotBtn').onclick=()=>authMode('reset');
 $('authAction').onclick=async()=>{
  const email=$('email').value.trim(),password=$('password').value;
