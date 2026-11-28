@@ -81,6 +81,16 @@ const money = n => faNum(n)+' تومان';
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateFa = d => d ? new Date(d).toLocaleDateString('fa-IR') : '—';
 function setMsg(el,text,type=''){el.textContent=text;el.className='msg '+type}
+function friendlyError(err){
+ const code=err?.code||'',raw=String(err?.message||err||'');
+ if(code==='42501'||/row.level security|permission denied|not authorized|insufficient privilege/i.test(raw))
+  return 'شما اجازه انجام این عملیات را ندارید. این بخش فقط برای مدیر کلینیک فعال است. اگر به این دسترسی نیاز دارید، با مدیر کلینیک تماس بگیرید.';
+ if(code==='23505')return 'این مورد قبلاً ثبت شده است و امکان ثبت تکراری آن وجود ندارد.';
+ if(code==='23503')return 'این اطلاعات به مورد دیگری وابسته است و امکان انجام عملیات وجود ندارد.';
+ if(code==='23502')return 'یکی از اطلاعات ضروری وارد نشده است. لطفاً همه فیلدهای ستاره‌دار را تکمیل کنید.';
+ if(/network|fetch|failed to fetch/i.test(raw))return 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.';
+ return raw||'خطای نامشخصی رخ داد. لطفاً دوباره تلاش کنید.';
+}
 function showAuth(mode='login'){ $('authView').classList.remove('hidden');$('appView').classList.add('hidden');authMode(mode)}
 let authModeNow='login';
 function authMode(m){authModeNow=m;$('authTitle').textContent=m==='signup'?'ساخت حساب کاربری':m==='reset'?'بازیابی رمز عبور':'ورود به حساب';$('authSub').textContent=m==='signup'?'حساب کاربری خود را بسازید.':m==='reset'?'ایمیل حساب را وارد کنید.':'برای ادامه، اطلاعات حساب خود را وارد کنید.';$('signupName').classList.toggle('hidden',m!=='signup');$('confirmWrap').classList.toggle('hidden',m!=='signup');$('password').classList.toggle('hidden',m==='reset');$('authAction').textContent=m==='signup'?'ثبت‌نام':m==='reset'?'ارسال لینک بازیابی':'ورود';$('showSignup').classList.toggle('hidden',m==='signup');$('showLogin').classList.toggle('hidden',m==='login');setMsg($('authMsg'),'')}
@@ -101,14 +111,14 @@ $('authAction').onclick=async()=>{
   }else{
    const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;
   }
- }catch(e){setMsg($('authMsg'),e.message||'خطا در ارتباط با سرور','error')}
+ }catch(e){setMsg($('authMsg'),friendlyError(e),'error')}
 };
 $('logoutBtn').onclick=async()=>{await sb.auth.signOut();showAuth()};
 async function bootSession(){const {data}=await sb.auth.getSession();if(data.session)await enterApp(data.session.user);else showAuth();sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session&&!currentUser)enterApp(session.user);if(event==='SIGNED_OUT'){currentUser=null;profile=null;showAuth()}})}
 async function enterApp(user){
  currentUser=user;
  const {data,error}=await sb.from('profiles').select('id,full_name,role,is_active').eq('id',user.id).maybeSingle();
- if(error){showAuth();setMsg($('authMsg'),'خطا در دریافت پروفایل: '+error.message,'error');return}
+ if(error){showAuth();setMsg($('authMsg'),'خطا در دریافت اطلاعات حساب: '+friendlyError(error),'error');return}
  if(!data||!data.is_active){await sb.auth.signOut();setMsg($('authMsg'),'حساب شما هنوز فعال نشده است. با مدیر کلینیک تماس بگیرید.','error');return}
  profile=data;$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('userLabel').textContent=data.full_name+' · '+roleFa(data.role);renderNav();await go('dashboard');
 }
@@ -121,7 +131,7 @@ function table(headers,rows){return `<div class="tablewrap"><table><thead><tr>${
 function openModal(title,body,onSave,label='ذخیره'){
  $('modalRoot').innerHTML=`<div class="modalback" id="modalBack"><div class="modal"><div class="modalhead"><h3>${title}</h3><button class="close" id="modalClose">✕</button></div><form id="modalForm">${body}<div class="actions" style="justify-content:flex-end;margin-top:15px"><button type="button" class="btn ghost" id="cancelModal">انصراف</button><button class="btn" id="saveModal">${label}</button></div><div id="modalMsg" class="msg"></div></form></div></div>`;
  const close=()=> $('modalRoot').innerHTML='';$('modalClose').onclick=close;$('cancelModal').onclick=close;$('modalBack').onclick=e=>{if(e.target.id==='modalBack')close()};
- $('modalForm').onsubmit=async e=>{e.preventDefault();const btn=$('saveModal');btn.disabled=true;btn.textContent='…';try{await onSave(new FormData(e.target));close();await go(currentPage)}catch(err){$('modalMsg').textContent=err.message||'خطا';$('modalMsg').className='msg error';btn.disabled=false;btn.textContent=label}}
+ $('modalForm').onsubmit=async e=>{e.preventDefault();const btn=$('saveModal');btn.disabled=true;btn.textContent='…';try{await onSave(new FormData(e.target));close();await go(currentPage)}catch(err){$('modalMsg').textContent=friendlyError(err);$('modalMsg').className='msg error';btn.disabled=false;btn.textContent=label}}
 }
 function field(name,label,type='text',opts={}){let req=opts.required?'required':'';let val=opts.value??'';if(type==='select')return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><select name="${name}" ${req}>${(opts.options||[]).map(o=>`<option value="${esc(o.value)}" ${String(o.value)===String(val)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;if(type==='textarea')return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><textarea name="${name}" ${req}>${esc(val)}</textarea></div>`;return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><input name="${name}" type="${type}" value="${esc(val)}" ${req} ${opts.step?'step="'+opts.step+'"':''} ${opts.min!==undefined?'min="'+opts.min+'"':''} placeholder="${esc(opts.placeholder||'')}"></div>`}
 function fval(fd,k){const v=fd.get(k);return v===''?null:v}
@@ -139,7 +149,7 @@ async function go(page){
   else if(page==='expenses')await expensesPage();
   else if(page==='ledger')await ledgerPage();
   else if(page==='users')await usersPage();
- }catch(e){root.innerHTML=head('خطا در بارگذاری','')+`<div class="notice">${esc(e.message||e)}</div><button class="btn" onclick="go('${page}')">تلاش دوباره</button>`}
+ }catch(e){root.innerHTML=head('خطا در بارگذاری','')+`<div class="notice">${esc(friendlyError(e))}</div><button class="btn" onclick="go('${page}')">تلاش دوباره</button>`}
 }
 async function dashboard(){
  if(profile.role==='doctor'){
