@@ -65,7 +65,7 @@ const $ = id => document.getElementById(id);
 let currentUser=null, profile=null, currentPage='dashboard', cache={};
 const navItems=[
  ['dashboard','▦','داشبورد',['manager','receptionist','doctor']],
- ['patients','♙','بیماران',['manager','receptionist','doctor']],
+ ['patients','♙','بیماران',['manager','receptionist']],
  ['doctors','⚕','پزشکان',['manager','receptionist']],
  ['services','✚','خدمات',['manager','receptionist']],
  ['treatments','▤','درمان‌ها',['manager','receptionist','doctor']],
@@ -73,7 +73,7 @@ const navItems=[
  ['payments','↙','دریافت‌ها',['manager','receptionist']],
  ['insurance','▣','بیمه‌ها',['manager','receptionist']],
  ['expenses','◈','هزینه‌ها',['manager']],
- ['ledger','◫','سهم پزشکان',['manager','doctor']],
+ ['ledger','◫','سهم پزشکان',['manager']],
  ['users','♧','کاربران',['manager']]
 ];
 const faNum = n => new Intl.NumberFormat('fa-IR').format(Number(n||0));
@@ -190,8 +190,11 @@ async function treatmentsPage(){
  else {data=await query('treatments','*',{order:'treatment_date'})}
  const [patients,doctors,services]=await Promise.all([profile.role==='doctor'?Promise.resolve([]):query('patients','id,full_name'),profile.role==='doctor'?Promise.resolve([]):query('doctors','id,full_name'),profile.role==='doctor'?Promise.resolve([]):query('services','id,title')]);
  cache.treatments=data;
- const rows=data.map(t=>`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(patients.find(x=>x.id===t.patient_id)?.full_name||'پرونده تخصیص‌یافته')}</td><td>${esc(doctors.find(x=>x.id===t.doctor_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>${t.gross_amount!==undefined?money(t.gross_amount):'—'}</td><td><span class="pill">${esc(t.status)}</span></td></tr>`).join('');
- $('pageContent').innerHTML=head('درمان‌ها','ثبت خدمات انجام‌شده و مشاهده سوابق درمان.',profile.role==='doctor'?'':`<button class="btn" id="addTreatment">＋ ثبت درمان</button>`)+panel('فهرست درمان‌ها',table(['تاریخ','بیمار','پزشک','خدمت','مبلغ','وضعیت'],rows));
+ const isDoctor=profile.role==='doctor';
+ const rows=data.map(t=>isDoctor
+  ?`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(t.description||'—')}</td><td><span class="pill">${esc(t.status)}</span></td></tr>`
+  :`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(patients.find(x=>x.id===t.patient_id)?.full_name||'—')}</td><td>${esc(doctors.find(x=>x.id===t.doctor_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>${t.gross_amount!==undefined?money(t.gross_amount):'—'}</td><td><span class="pill">${esc(t.status)}</span></td></tr>`).join('');
+ $('pageContent').innerHTML=head('درمان‌ها',isDoctor?'فقط فهرست درمان‌های تخصیص‌یافته به شما.':'ثبت خدمات انجام‌شده و مشاهده سوابق درمان.',isDoctor?'':`<button class="btn" id="addTreatment">＋ ثبت درمان</button>`)+panel('فهرست درمان‌ها',table(isDoctor?['تاریخ','شرح درمان','وضعیت']:['تاریخ','بیمار','پزشک','خدمت','مبلغ','وضعیت'],rows));
  if(profile.role!=='doctor')$('addTreatment').onclick=()=>treatmentModal(patients,doctors,services);
 }
 async function treatmentModal(patients,doctors,services){
