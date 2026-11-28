@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123d3a">
+<title>مینادنت | مدیریت کلینیک</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap');
+:root{--bg:#f3f6f5;--card:#fff;--ink:#172b2a;--muted:#71817e;--line:#e3ebe8;--green:#17645b;--green2:#e6f2ef;--gold:#c59b53;--red:#b74444;--shadow:0 8px 28px #193e3710}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:none!important}
+.auth-wrap{min-height:100dvh;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at 15% 15%,#dcece6,transparent 35%),linear-gradient(135deg,#eef5f2,#f8f7f2)}
+.auth-card{width:min(440px,100%);background:#fff;border:1px solid var(--line);border-radius:24px;padding:28px;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}.brand-mark{width:48px;height:48px;border-radius:16px;background:var(--green);color:white;display:grid;place-items:center;font-size:24px;font-weight:800}.brand h1{font-size:21px;margin:0}.brand p{margin:3px 0 0;color:var(--muted);font-size:12px}
+h2{font-size:20px;margin:0 0 6px}.sub{color:var(--muted);font-size:13px;margin:0 0 20px}
+.field{display:flex;flex-direction:column;gap:6px;margin:12px 0}.field label{font-size:12px;color:#52635f;font-weight:600}.field input,.field select,.field textarea,.search{width:100%;border:1px solid var(--line);border-radius:11px;padding:11px 12px;background:#fff;color:var(--ink);outline:none}.field input:focus,.field select:focus,.field textarea:focus,.search:focus{border-color:#78a99e;box-shadow:0 0 0 3px #17645b14}.field textarea{min-height:75px;resize:vertical}
+.btn{border:0;border-radius:11px;padding:10px 15px;background:var(--green);color:white;font-weight:600}.btn:hover{filter:brightness(.96)}.btn.secondary{background:var(--green2);color:var(--green)}.btn.ghost{background:#f0f3f2;color:#40514e}.btn.danger{background:#faeaea;color:var(--red)}.btn.full{width:100%;margin-top:8px}.btn.small{padding:6px 10px;font-size:12px}
+.auth-switch{display:flex;gap:8px;margin:16px 0}.auth-switch button{flex:1}.msg{font-size:12px;color:var(--muted);min-height:20px;margin-top:12px}.msg.error{color:var(--red)}.msg.ok{color:var(--green)}
+.app{min-height:100dvh}.topbar{height:66px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px;position:sticky;top:0;z-index:10}.topbrand{display:flex;align-items:center;gap:10px;font-weight:800}.topbrand .brand-mark{width:36px;height:36px;border-radius:12px;font-size:18px}.userbox{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:225px 1fr;min-height:calc(100dvh - 66px)}.sidebar{background:#fff;border-left:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:5px}.navbtn{border:0;background:transparent;color:#52635f;text-align:right;padding:11px 13px;border-radius:11px;font-size:13px;display:flex;align-items:center;gap:10px}.navbtn.active,.navbtn:hover{background:var(--green2);color:var(--green);font-weight:700}.navbtn .ico{width:22px;text-align:center;font-size:17px}.sidefoot{margin-top:auto;padding:12px;color:#97a39f;font-size:11px}
+main{padding:24px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:20px}.pagehead h2{margin:0}.pagehead p{margin:5px 0;color:var(--muted);font-size:12px}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}.stat,.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}.stat{padding:16px}.stat small{color:var(--muted);font-size:12px}.stat strong{display:block;font-size:22px;margin-top:8px}.stat em{font-size:11px;color:var(--green);font-style:normal}
+.panel{padding:18px;margin-bottom:16px}.panelhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.panelhead h3{font-size:15px;margin:0}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.search{width:min(260px,100%);padding:8px 10px;font-size:12px}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:right}th{color:var(--muted);font-weight:600;background:#fafcfb}tr:last-child td{border-bottom:0}.empty{text-align:center;color:var(--muted);padding:28px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.formgrid .wide{grid-column:1/-1}
+.modalback{position:fixed;inset:0;background:#10211f80;z-index:30;display:grid;place-items:center;padding:16px}.modal{background:white;border-radius:18px;padding:20px;width:min(650px,100%);max-height:90dvh;overflow:auto;box-shadow:0 20px 60px #0003}.modalhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.modalhead h3{margin:0;font-size:16px}.close{border:0;background:#f1f4f3;border-radius:9px;padding:6px 10px}.actions{display:flex;gap:7px}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#edf3f1;color:#45615b;font-size:11px}.muted{color:var(--muted)}.notice{background:#fff8e9;border:1px solid #f1e2bd;color:#765d2e;border-radius:12px;padding:12px;font-size:12px;line-height:1.9;margin-bottom:15px}
+.mobile-nav{display:none}.loading{opacity:.55;pointer-events:none}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{display:none}.mobile-nav{display:flex;position:fixed;bottom:0;right:0;left:0;background:#fff;border-top:1px solid var(--line);z-index:12;overflow:auto;padding:6px;gap:4px}.mobile-nav .navbtn{flex-direction:column;gap:2px;padding:7px 10px;min-width:68px;font-size:10px}.mobile-nav .ico{font-size:17px}main{padding:16px 12px 90px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar{padding:0 13px}.userbox span{display:none}}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.formgrid .wide{grid-column:auto}.pagehead{align-items:center}.pagehead p{max-width:240px}.stat{padding:13px}.stat strong{font-size:19px}.panel{padding:13px}}
+</style>
+</head>
+<body>
+<section id="authView" class="auth-wrap">
+ <div class="auth-card">
+  <div class="brand"><div class="brand-mark">م</div><div><h1>مینادنت</h1><p>سامانه مدیریت کلینیک دندان‌پزشکی</p></div></div>
+  <h2 id="authTitle">ورود به حساب</h2><p class="sub" id="authSub">برای ادامه، اطلاعات حساب خود را وارد کنید.</p>
+  <div id="signupName" class="field hidden"><label>نام و نام خانوادگی</label><input id="fullName" autocomplete="name" placeholder="نام شما"></div>
+  <div class="field"><label>ایمیل</label><input id="email" type="email" autocomplete="username" placeholder="name@example.com"></div>
+  <div class="field"><label>رمز عبور</label><input id="password" type="password" autocomplete="current-password" placeholder="حداقل ۶ کاراکتر"></div>
+  <div id="confirmWrap" class="field hidden"><label>تکرار رمز عبور</label><input id="password2" type="password" placeholder="رمز را دوباره وارد کنید"></div>
+  <button class="btn full" id="authAction">ورود</button>
+  <div class="auth-switch"><button class="btn secondary" id="showSignup">ثبت‌نام</button><button class="btn ghost" id="showLogin">ورود</button></div>
+  <button class="btn ghost full" id="forgotBtn">بازیابی رمز عبور</button>
+  <div id="authMsg" class="msg"></div>
+  <p class="muted" style="font-size:10px;line-height:1.8;margin-top:18px">ثبت‌نام کاربران جدید با نقش منشی آغاز می‌شود. تعیین نقش پزشک یا مدیر فقط از طریق مدیر کلینیک انجام می‌شود.</p>
+ </div>
+</section>
+
+<section id="appView" class="app hidden">
+ <header class="topbar"><div class="topbrand"><div class="brand-mark">م</div><span>مینادنت</span></div><div class="userbox"><span id="userLabel"></span><button class="btn ghost small" id="logoutBtn">خروج</button></div></header>
+ <div class="layout">
+  <aside class="sidebar" id="sideNav"></aside>
+  <main>
+   <div id="pageContent"></div>
+  </main>
+ </div>
+ <nav class="mobile-nav" id="mobileNav"></nav>
+</section>
+<div id="modalRoot"></div>
+<script>
+const SUPABASE_URL = "https://aznxayaabfbfvqgvotbn.supabase.co";
+const SUPABASE_KEY = "sb_publishable_5MBoGZEGJLHk5KGAZB7uog_BV4cANtN";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+let currentUser=null, profile=null, currentPage='dashboard', cache={};
+const navItems=[
+ ['dashboard','▦','داشبورد',['manager','receptionist','doctor']],
+ ['patients','♙','بیماران',['manager','receptionist','doctor']],
+ ['doctors','⚕','پزشکان',['manager','receptionist']],
+ ['services','✚','خدمات',['manager','receptionist']],
+ ['treatments','▤','درمان‌ها',['manager','receptionist','doctor']],
+ ['invoices','▧','فاکتورها',['manager','receptionist']],
+ ['payments','↙','دریافت‌ها',['manager','receptionist']],
+ ['insurance','▣','بیمه‌ها',['manager','receptionist']],
+ ['expenses','◈','هزینه‌ها',['manager']],
+ ['ledger','◫','سهم پزشکان',['manager','doctor']],
+ ['users','♧','کاربران',['manager']]
+];
+const faNum = n => new Intl.NumberFormat('fa-IR').format(Number(n||0));
+const money = n => faNum(n)+' تومان';
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dateFa = d => d ? new Date(d).toLocaleDateString('fa-IR') : '—';
+function setMsg(el,text,type=''){el.textContent=text;el.className='msg '+type}
+function showAuth(mode='login'){ $('authView').classList.remove('hidden');$('appView').classList.add('hidden');authMode(mode)}
+let authModeNow='login';
+function authMode(m){authModeNow=m;$('authTitle').textContent=m==='signup'?'ساخت حساب کاربری':m==='reset'?'بازیابی رمز عبور':'ورود به حساب';$('authSub').textContent=m==='signup'?'حساب کاربری خود را بسازید.':m==='reset'?'ایمیل حساب را وارد کنید.':'برای ادامه، اطلاعات حساب خود را وارد کنید.';$('signupName').classList.toggle('hidden',m!=='signup');$('confirmWrap').classList.toggle('hidden',m!=='signup');$('password').classList.toggle('hidden',m==='reset');$('authAction').textContent=m==='signup'?'ثبت‌نام':m==='reset'?'ارسال لینک بازیابی':'ورود';setMsg($('authMsg'),'')}
+$('showSignup').onclick=()=>authMode('signup');$('showLogin').onclick=()=>authMode('login');$('forgotBtn').onclick=()=>authMode('reset');
+$('authAction').onclick=async()=>{
+ const email=$('email').value.trim(),password=$('password').value;
+ setMsg($('authMsg'),'در حال انجام…');
+ try{
+  if(authModeNow==='signup'){
+   if(!$('fullName').value.trim())throw Error('نام و نام خانوادگی را وارد کنید.');
+   if(password.length<6)throw Error('رمز عبور باید حداقل ۶ کاراکتر باشد.');
+   if(password!==$('password2').value)throw Error('تکرار رمز عبور مطابقت ندارد.');
+   const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:$('fullName').value.trim()},emailRedirectTo:location.href.split('#')[0]}});if(error)throw error;
+   setMsg($('authMsg'),data.session?'ثبت‌نام انجام شد.':'ثبت‌نام انجام شد؛ ایمیل خود را تأیید کنید و سپس وارد شوید.','ok');
+  }else if(authModeNow==='reset'){
+   if(!email)throw Error('ایمیل را وارد کنید.');
+   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split('#')[0]});if(error)throw error;setMsg($('authMsg'),'لینک بازیابی به ایمیل شما ارسال شد.','ok');
+  }else{
+   const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;
+  }
+ }catch(e){setMsg($('authMsg'),e.message||'خطا در ارتباط با سرور','error')}
+};
+$('logoutBtn').onclick=async()=>{await sb.auth.signOut();showAuth()};
+async function bootSession(){const {data}=await sb.auth.getSession();if(data.session)await enterApp(data.session.user);else showAuth();sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session&&!currentUser)enterApp(session.user);if(event==='SIGNED_OUT'){currentUser=null;profile=null;showAuth()}})}
+async function enterApp(user){
+ currentUser=user;
+ const {data,error}=await sb.from('profiles').select('id,full_name,role,is_active').eq('id',user.id).maybeSingle();
+ if(error){showAuth();setMsg($('authMsg'),'خطا در دریافت پروفایل: '+error.message,'error');return}
+ if(!data||!data.is_active){await sb.auth.signOut();setMsg($('authMsg'),'حساب شما هنوز فعال نشده است. با مدیر کلینیک تماس بگیرید.','error');return}
+ profile=data;$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('userLabel').textContent=data.full_name+' · '+roleFa(data.role);renderNav();await go('dashboard');
+}
+function roleFa(r){return ({manager:'مدیر',receptionist:'منشی',doctor:'پزشک'})[r]||r}
+function renderNav(){const html=navItems.filter(x=>x[3].includes(profile.role)).map(x=>`<button class="navbtn ${currentPage===x[0]?'active':''}" data-page="${x[0]}"><span class="ico">${x[1]}</span>${x[2]}</button>`).join('');$('sideNav').innerHTML=html+'<div class="sidefoot">نسخه آغازین · اتصال آنلاین</div>';$('mobileNav').innerHTML=html;document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page))}
+async function query(table,select='*',opts={}){let q=sb.from(table).select(select);if(opts.order)q=q.order(opts.order,{ascending:opts.ascending??false});if(opts.limit)q=q.limit(opts.limit);const {data,error}=await q;if(error)throw error;return data||[]}
+function head(title,desc,action=''){return `<div class="pagehead"><div><h2>${title}</h2><p>${desc}</p></div>${action}</div>`}
+function panel(title,content,tools=''){return `<section class="panel"><div class="panelhead"><h3>${title}</h3>${tools}</div>${content}</section>`}
+function table(headers,rows){return `<div class="tablewrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows||'<tr><td class="empty" colspan="'+headers.length+'">اطلاعاتی ثبت نشده است.</td></tr>'}</tbody></table></div>`}
+function openModal(title,body,onSave,label='ذخیره'){
+ $('modalRoot').innerHTML=`<div class="modalback" id="modalBack"><div class="modal"><div class="modalhead"><h3>${title}</h3><button class="close" id="modalClose">✕</button></div><form id="modalForm">${body}<div class="actions" style="justify-content:flex-end;margin-top:15px"><button type="button" class="btn ghost" id="cancelModal">انصراف</button><button class="btn" id="saveModal">${label}</button></div><div id="modalMsg" class="msg"></div></form></div></div>`;
+ const close=()=> $('modalRoot').innerHTML='';$('modalClose').onclick=close;$('cancelModal').onclick=close;$('modalBack').onclick=e=>{if(e.target.id==='modalBack')close()};
+ $('modalForm').onsubmit=async e=>{e.preventDefault();const btn=$('saveModal');btn.disabled=true;btn.textContent='…';try{await onSave(new FormData(e.target));close();await go(currentPage)}catch(err){$('modalMsg').textContent=err.message||'خطا';$('modalMsg').className='msg error';btn.disabled=false;btn.textContent=label}}
+}
+function field(name,label,type='text',opts={}){let req=opts.required?'required':'';let val=opts.value??'';if(type==='select')return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><select name="${name}" ${req}>${(opts.options||[]).map(o=>`<option value="${esc(o.value)}" ${String(o.value)===String(val)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;if(type==='textarea')return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><textarea name="${name}" ${req}>${esc(val)}</textarea></div>`;return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><input name="${name}" type="${type}" value="${esc(val)}" ${req} ${opts.step?'step="'+opts.step+'"':''} ${opts.min!==undefined?'min="'+opts.min+'"':''} placeholder="${esc(opts.placeholder||'')}"></div>`}
+function fval(fd,k){const v=fd.get(k);return v===''?null:v}
+async function go(page){
+ currentPage=page;renderNav();const root=$('pageContent');root.innerHTML='<div class="panel">در حال دریافت اطلاعات…</div>';
+ try{
+  if(page==='dashboard')await dashboard();
+  else if(page==='patients')await patientsPage();
+  else if(page==='doctors')await doctorsPage();
+  else if(page==='services')await servicesPage();
+  else if(page==='treatments')await treatmentsPage();
+  else if(page==='invoices')await invoicesPage();
+  else if(page==='payments')await paymentsPage();
+  else if(page==='insurance')await insurancePage();
+  else if(page==='expenses')await expensesPage();
+  else if(page==='ledger')await ledgerPage();
+  else if(page==='users')await usersPage();
+ }catch(e){root.innerHTML=head('خطا در بارگذاری','')+`<div class="notice">${esc(e.message||e)}</div><button class="btn" onclick="go('${page}')">تلاش دوباره</button>`}
+}
+async function dashboard(){
+ if(profile.role==='doctor'){
+  const {data,error}=await sb.rpc('get_my_treatments');if(error)throw error;
+  $('pageContent').innerHTML=head('داشبورد پزشک','درمان‌های مربوط به پرونده‌هایی که به شما تخصیص داده شده‌اند.')+panel('درمان‌های من',table(['تاریخ','شرح درمان','وضعیت'],(data||[]).map(t=>`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(t.description||'—')}</td><td><span class="pill">${esc(t.status)}</span></td></tr>`).join('')));
+  return;
+ }
+ const [p,d,t,i,py,ex]=await Promise.all([query('patients','id'),query('doctors','id'),query('treatments','id'),query('invoices','id,total_amount,status'),query('payments','amount,payer_type'),profile.role==='manager'?query('clinic_expenses','amount'):Promise.resolve([])]);
+ const totalIn=py.reduce((s,x)=>s+Number(x.amount),0),totalEx=ex.reduce((s,x)=>s+Number(x.amount),0);
+ $('pageContent').innerHTML=head('داشبورد','نمای کلی فعالیت کلینیک')+`<div class="cards"><div class="stat"><small>تعداد بیماران</small><strong>${faNum(p.length)}</strong><em>پرونده ثبت‌شده</em></div><div class="stat"><small>پزشکان</small><strong>${faNum(d.length)}</strong><em>تعریف‌شده در سامانه</em></div><div class="stat"><small>درمان‌ها</small><strong>${faNum(t.length)}</strong><em>ثبت‌شده</em></div><div class="stat"><small>فاکتورهای باز</small><strong>${faNum(i.filter(x=>x.status!=='paid').length)}</strong><em>نیازمند پیگیری</em></div></div>`+`<div class="grid2">${panel('جمع دریافت‌های ثبت‌شده',`<strong style="font-size:23px">${money(totalIn)}</strong><p class="muted" style="font-size:11px">مجموع دریافت از بیمار و بیمه</p>`)}${profile.role==='manager'?panel('هزینه‌های ثبت‌شده',`<strong style="font-size:23px">${money(totalEx)}</strong><p class="muted" style="font-size:11px">هزینه‌های ثبت‌شده کلینیک</p>`):panel('وضعیت سامانه',`<span class="pill">اتصال به پایگاه داده برقرار است</span>`)}</div>`+`<div class="notice">مبالغ در این نرم‌افزار به تومان ثبت می‌شوند. اطلاعات مالی فقط برای نقش‌های مجاز نمایش داده می‌شود.</div>`;
+}
+async function patientsPage(){
+ const data=await query('patients','*',{order:'created_at'});cache.patients=data;
+ const rows=data.map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.national_code||'—')}</td><td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" onclick="editPatient('${x.id}')">ویرایش</button></td></tr>`).join('');
+ $('pageContent').innerHTML=head('پرونده بیماران','ثبت مشخصات و اطلاعات پزشکی بیماران.',`<button class="btn" id="addPatient">＋ بیمار جدید</button>`)+panel('فهرست بیماران',table(['نام بیمار','تلفن','کد ملی','تاریخ ثبت',''],rows),`<input class="search" id="tableSearch" placeholder="جستجو در فهرست…">`);
+ $('addPatient').onclick=()=>patientModal();bindSearch();
+}
+function patientModal(x=null){openModal(x?'ویرایش پرونده بیمار':'ثبت بیمار جدید',`<div class="formgrid">${field('full_name','نام و نام خانوادگی','text',{required:true,value:x?.full_name})}${field('phone','شماره تماس','tel',{value:x?.phone})}${field('national_code','کد ملی','text',{value:x?.national_code})}${field('birth_date','تاریخ تولد','date',{value:x?.birth_date})}${field('gender','جنسیت','select',{value:x?.gender||'',options:[{value:'',label:'انتخاب نشده'},{value:'male',label:'مرد'},{value:'female',label:'زن'}]})}${field('address','نشانی','text',{value:x?.address,wide:true})}${field('medical_history','سوابق پزشکی','textarea',{value:x?.medical_history,wide:true})}${field('allergies','حساسیت‌ها','textarea',{value:x?.allergies,wide:true})}${field('notes','یادداشت','textarea',{value:x?.notes,wide:true})}</div>`,async fd=>{const obj={full_name:fd.get('full_name').trim(),phone:fval(fd,'phone'),national_code:fval(fd,'national_code'),birth_date:fval(fd,'birth_date'),gender:fval(fd,'gender'),address:fval(fd,'address'),medical_history:fval(fd,'medical_history'),allergies:fval(fd,'allergies'),notes:fval(fd,'notes')};let r=x?await sb.from('patients').update(obj).eq('id',x.id):await sb.from('patients').insert({...obj,created_by:currentUser.id});if(r.error)throw r.error});}
+window.editPatient=id=>patientModal(cache.patients.find(x=>x.id===id));
+function bindSearch(){const s=$('tableSearch');if(s)s.oninput=()=>{const q=s.value.toLowerCase();document.querySelectorAll('tbody tr').forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none')}}
+async function doctorsPage(){
+ const [ds,profiles,shares,services]=await Promise.all([query('doctors','*',{order:'created_at'}),query('profiles','id,full_name,role,is_active'),query('doctor_service_shares','*'),query('services','id,title')]);cache.doctors=ds;cache.shares=shares;
+ const rows=ds.map(d=>`<tr><td>${esc(d.full_name)}</td><td>${esc(d.phone||'—')}</td><td>${esc(d.specialty||'—')}</td><td>${d.profile_id?esc(profiles.find(p=>p.id===d.profile_id)?.full_name||'متصل'):'بدون حساب ورود'}</td><td><button class="btn secondary small" onclick="shareDoctor('${d.id}')">درصد سهم</button> <button class="btn ghost small" onclick="editDoctor('${d.id}')">ویرایش</button></td></tr>`).join('');
+ $('pageContent').innerHTML=head('پزشکان','تعریف پزشک و تعیین درصد سهم هر خدمت.',`<button class="btn" id="addDoctor">＋ پزشک جدید</button>`)+panel('فهرست پزشکان',table(['نام','تلفن','تخصص','حساب کاربری','عملیات'],rows));
+ $('addDoctor').onclick=()=>doctorModal();window.shareDoctor=id=>shareModal(id,services);window.editDoctor=id=>doctorModal(ds.find(x=>x.id===id));
+}
+function doctorModal(x=null){openModal(x?'ویرایش پزشک':'تعریف پزشک',`<div class="formgrid">${field('full_name','نام پزشک','text',{required:true,value:x?.full_name})}${field('phone','تلفن','tel',{value:x?.phone})}${field('specialty','تخصص','text',{value:x?.specialty})}${field('is_active','وضعیت','select',{value:String(x?.is_active??true),options:[{value:'true',label:'فعال'},{value:'false',label:'غیرفعال'}]})}</div>`,async fd=>{const obj={full_name:fd.get('full_name').trim(),phone:fval(fd,'phone'),specialty:fval(fd,'specialty'),is_active:fd.get('is_active')==='true'};const r=x?await sb.from('doctors').update(obj).eq('id',x.id):await sb.from('doctors').insert(obj);if(r.error)throw r.error})}
+async function shareModal(doctorId,services){const existing=cache.shares.filter(s=>s.doctor_id===doctorId);const opts=services.map(s=>({value:s.id,label:s.title}));openModal('تعیین سهم پزشک',`<div class="formgrid">${field('service_id','نوع خدمت','select',{required:true,options:opts})}${field('share_percent','درصد سهم پزشک','number',{required:true,min:0,step:'0.01',value:existing[0]?.share_percent||0})}</div><p class="muted" style="font-size:11px">برای هر خدمت یک درصد مستقل ثبت می‌شود. تغییر درصد، سهم‌های ثبت‌شده قبلی را تغییر نمی‌دهد.</p>`,async fd=>{const service_id=fd.get('service_id'),share_percent=Number(fd.get('share_percent'));if(share_percent<0||share_percent>100)throw Error('درصد باید بین صفر تا ۱۰۰ باشد.');const r=await sb.from('doctor_service_shares').upsert({doctor_id:doctorId,service_id,share_percent,updated_at:new Date().toISOString()},{onConflict:'doctor_id,service_id'});if(r.error)throw r.error})}
+async function servicesPage(){
+ const ds=await query('services','*',{order:'created_at'});cache.services=ds;
+ $('pageContent').innerHTML=head('خدمات درمانی','تعریف خدمات و تعرفه پایه.',`<button class="btn" id="addService">＋ خدمت جدید</button>`)+panel('فهرست خدمات',table(['عنوان خدمت','تعرفه پایه','توضیحات','وضعیت',''],ds.map(s=>`<tr><td>${esc(s.title)}</td><td>${money(s.default_price)}</td><td>${esc(s.description||'—')}</td><td>${s.is_active?'فعال':'غیرفعال'}</td><td><button class="btn secondary small" onclick="editService('${s.id}')">ویرایش</button></td></tr>`).join('')));
+ $('addService').onclick=()=>serviceModal();window.editService=id=>serviceModal(ds.find(x=>x.id===id));
+}
+function serviceModal(x=null){openModal(x?'ویرایش خدمت':'تعریف خدمت',`<div class="formgrid">${field('title','عنوان خدمت','text',{required:true,value:x?.title})}${field('default_price','تعرفه پایه (تومان)','number',{required:true,min:0,step:1,value:x?.default_price||0})}${field('description','توضیحات','textarea',{wide:true,value:x?.description})}${field('is_active','وضعیت','select',{value:String(x?.is_active??true),options:[{value:'true',label:'فعال'},{value:'false',label:'غیرفعال'}]})}</div>`,async fd=>{const o={title:fd.get('title').trim(),default_price:Number(fd.get('default_price')),description:fval(fd,'description'),is_active:fd.get('is_active')==='true'};const r=x?await sb.from('services').update(o).eq('id',x.id):await sb.from('services').insert(o);if(r.error)throw r.error})}
+async function treatmentsPage(){
+ let data=[];
+ if(profile.role==='doctor'){const r=await sb.rpc('get_my_treatments');if(r.error)throw r.error;data=r.data||[]}
+ else {data=await query('treatments','*',{order:'treatment_date'})}
+ const [patients,doctors,services]=await Promise.all([profile.role==='doctor'?Promise.resolve([]):query('patients','id,full_name'),profile.role==='doctor'?Promise.resolve([]):query('doctors','id,full_name'),profile.role==='doctor'?Promise.resolve([]):query('services','id,title')]);
+ cache.treatments=data;
+ const rows=data.map(t=>`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(patients.find(x=>x.id===t.patient_id)?.full_name||'پرونده تخصیص‌یافته')}</td><td>${esc(doctors.find(x=>x.id===t.doctor_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>${t.gross_amount!==undefined?money(t.gross_amount):'—'}</td><td><span class="pill">${esc(t.status)}</span></td></tr>`).join('');
+ $('pageContent').innerHTML=head('درمان‌ها','ثبت خدمات انجام‌شده و مشاهده سوابق درمان.',profile.role==='doctor'?'':`<button class="btn" id="addTreatment">＋ ثبت درمان</button>`)+panel('فهرست درمان‌ها',table(['تاریخ','بیمار','پزشک','خدمت','مبلغ','وضعیت'],rows));
+ if(profile.role!=='doctor')$('addTreatment').onclick=()=>treatmentModal(patients,doctors,services);
+}
+async function treatmentModal(patients,doctors,services){
+ const ins=await query('insurance_companies','id,name').catch(()=>[]);
+ openModal('ثبت درمان و صدور فاکتور',`<div class="formgrid">${field('patient_id','بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))})}${field('doctor_id','پزشک','select',{required:true,options:doctors.map(x=>({value:x.id,label:x.full_name}))})}${field('service_id','خدمت','select',{required:true,options:services.map(x=>({value:x.id,label:x.title}))})}${field('gross_amount','مبلغ خدمت (تومان)','number',{required:true,min:1,step:1})}${field('discount_amount','تخفیف این خدمت (تومان)','number',{value:0,min:0,step:1})}${field('insurance_company_id','بیمه (اختیاری)','select',{options:[{value:'',label:'بدون بیمه'},...ins.map(x=>({value:x.id,label:x.name}))]})}${field('insurance_approved_amount','مبلغ مطالبه بیمه (تومان)','number',{value:0,min:0,step:1})}${field('description','شرح درمان','textarea',{wide:true})}</div><p class="muted" style="font-size:11px">در نسخه فعلی، برای هر درمان یک فاکتور ساخته می‌شود. تخفیف در همین خدمت درج می‌شود؛ تجمیع چند خدمت و تخصیص تخفیف فاکتور در مرحله تکمیلی افزوده خواهد شد.</p>`,async fd=>{
+ const gross=Number(fd.get('gross_amount')),discount=Number(fd.get('discount_amount')||0),insurer=fval(fd,'insurance_company_id'),claim=Number(fd.get('insurance_approved_amount')||0);
+ if(discount>gross)throw Error('تخفیف نمی‌تواند از مبلغ خدمت بیشتر باشد.');
+ if(claim>gross-discount)throw Error('مبلغ مطالبه بیمه از مبلغ خالص بیشتر است.');
+ const net=gross-discount,inv=await sb.from('invoices').insert({invoice_number:Date.now(),patient_id:fd.get('patient_id'),total_amount:net,discount_amount:discount,status:'open',description:'فاکتور درمان'}).select('id').single();if(inv.error)throw inv.error;
+ const tr=await sb.from('treatments').insert({patient_id:fd.get('patient_id'),doctor_id:fd.get('doctor_id'),service_id:fd.get('service_id'),invoice_id:inv.data.id,description:fval(fd,'description'),gross_amount:gross,discount_amount:discount,insurance_company_id:insurer,insurance_coverage_type:insurer?'manual':null,insurance_coverage_value:claim,insurance_approved_amount:claim,status:'completed',created_by:currentUser.id}).select('id').single();if(tr.error)throw tr.error;
+ if(insurer&&claim>0){const c=await sb.from('insurance_claims').insert({treatment_id:tr.data.id,insurance_company_id:insurer,requested_amount:claim,approved_amount:claim,status:'pending',description:'مطالبه بیمه'});if(c.error)throw c.error}
+ const ass=await sb.from('patient_doctors').select('id').eq('patient_id',fd.get('patient_id')).eq('doctor_id',fd.get('doctor_id')).eq('is_active',true).maybeSingle();if(!ass.data){const a=await sb.from('patient_doctors').insert({patient_id:fd.get('patient_id'),doctor_id:fd.get('doctor_id'),assigned_by:currentUser.id});if(a.error)throw a.error}
+ });
+}
+async function invoicesPage(){
+ const [inv,pat]=await Promise.all([query('invoices','*',{order:'created_at'}),query('patients','id,full_name')]);
+ const rows=inv.map(x=>`<tr><td>${faNum(x.invoice_number)}</td><td>${esc(pat.find(p=>p.id===x.patient_id)?.full_name||'—')}</td><td>${money(x.total_amount)}</td><td>${money(x.discount_amount)}</td><td><span class="pill">${statusFa(x.status)}</span></td><td>${dateFa(x.created_at)}</td></tr>`).join('');
+ $('pageContent').innerHTML=head('فاکتورها','فهرست فاکتورهای صادرشده و وضعیت تسویه.')+panel('فهرست فاکتورها',table(['شماره','بیمار','مبلغ نهایی','تخفیف','وضعیت','تاریخ'],rows));
+}
+function statusFa(s){return ({open:'باز',partial:'پرداخت ناقص',paid:'تسویه‌شده',pending:'در انتظار',approved:'تأییدشده',rejected:'ردشده'})[s]||s||'—'}
+async function paymentsPage(){
+ const [payments,patients,ins]=await Promise.all([query('payments','*',{order:'received_at'}),query('patients','id,full_name'),query('insurance_companies','id,name')]);
+ const rows=payments.map(p=>`<tr><td>${dateFa(p.received_at)}</td><td>${p.payer_type==='patient'?'بیمار':'بیمه'}</td><td>${esc(p.payer_type==='patient'?patients.find(x=>x.id===p.patient_id)?.full_name:ins.find(x=>x.id===p.insurance_company_id)?.name||'—')}</td><td>${money(p.amount)}</td><td>${methodFa(p.payment_method)}</td><td>${esc(p.description||'—')}</td></tr>`).join('');
+ $('pageContent').innerHTML=head('دریافت‌ها','ثبت دریافت نقدی، کارت، انتقال یا چک؛ پرداخت‌ها به درمان‌ها تخصیص می‌یابند.',`<button class="btn" id="addPayment">＋ ثبت دریافت</button>`)+panel('تاریخچه دریافت‌ها',table(['تاریخ','پرداخت‌کننده','نام','مبلغ','روش','توضیحات'],rows));
+ $('addPayment').onclick=()=>paymentModal();
+}
+function methodFa(m){return ({cash:'نقدی',card:'کارت‌خوان',transfer:'کارت‌به‌کارت/انتقال',cheque:'چک',other:'سایر'})[m]||m}
+async function paymentModal(){
+ const [patients,ins,ts]=await Promise.all([query('patients','id,full_name'),query('insurance_companies','id,name'),query('treatments','id,patient_id,invoice_id,description,gross_amount,discount_amount,insurance_company_id')]);
+ const inv=await query('invoices','id,invoice_number,patient_id,total_amount').catch(()=>[]);
+ const body=`<div class="formgrid">${field('payer_type','دریافت از','select',{options:[{value:'patient',label:'بیمار'},{value:'insurance',label:'شرکت بیمه'}]})}<div id="payerSelect">${field('patient_id','بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))})}</div>${field('invoice_id','فاکتور (اختیاری)','select',{options:[{value:'',label:'بدون انتخاب'},...inv.map(x=>({value:x.id,label:'فاکتور '+x.invoice_number}))]})}${field('payment_method','روش پرداخت','select',{options:[{value:'cash',label:'نقدی'},{value:'card',label:'کارت‌خوان'},{value:'transfer',label:'انتقال'},{value:'cheque',label:'چک'},{value:'other',label:'سایر'}]})}${field('amount','مبلغ کل دریافتی (تومان)','number',{required:true,min:1,step:1})}${field('reference_number','شماره پیگیری','text')}${field('description','توضیحات','textarea',{wide:true})}<div class="wide"><label style="font-size:12px;font-weight:700">تخصیص مبلغ به درمان‌ها</label><div id="allocRows"></div><button type="button" class="btn secondary small" id="addAlloc">＋ افزودن درمان</button></div></div>`;
+ openModal('ثبت دریافت وجه',body,async fd=>{
+  const payer=fd.get('payer_type'),allocations=[...document.querySelectorAll('.allocrow')].map(row=>({treatment_id:row.querySelector('[name=treatment_id]').value,amount:Number(row.querySelector('[name=alloc_amount]').value)}));
+  const amount=Number(fd.get('amount'));if(!allocations.length)throw Error('حداقل یک درمان برای تخصیص انتخاب کنید.');
+  if(allocations.reduce((s,a)=>s+a.amount,0)!==amount)throw Error('جمع تخصیص‌ها باید دقیقاً برابر مبلغ دریافتی باشد.');
+  const args={p_payer_type:payer,p_patient_id:payer==='patient'?fd.get('patient_id'):null,p_insurance_company_id:payer==='insurance'?fd.get('insurance_company_id'):null,p_invoice_id:fval(fd,'invoice_id'),p_amount:amount,p_payment_method:fd.get('payment_method'),p_allocations:allocations,p_description:fval(fd,'description')};
+  const r=await sb.rpc('record_clinic_payment',args);if(r.error)throw r.error;
+ },'ثبت دریافت');
+ const payerType=$('modalForm').elements.payer_type,selectWrap=$('payerSelect');
+ function setPayer(){selectWrap.innerHTML=payerType.value==='patient'?field('patient_id','بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))}):field('insurance_company_id','شرکت بیمه','select',{required:true,options:ins.map(x=>({value:x.id,label:x.name}))});refreshAlloc()}
+ function refreshAlloc(){const payer=payerType.value;const relevant=ts.filter(t=>payer==='patient'||t.insurance_company_id);$('allocRows').innerHTML=`<div class="allocrow formgrid" style="border:1px solid var(--line);padding:9px;border-radius:10px;margin-top:8px">${field('treatment_id','درمان','select',{required:true,options:relevant.map(t=>({value:t.id,label:(t.description||'درمان')+' · '+money(t.gross_amount-t.discount_amount)}))})}${field('alloc_amount','مبلغ تخصیص (تومان)','number',{required:true,min:1,step:1})}</div>`}
+ payerType.onchange=setPayer;setPayer();$('addAlloc').onclick=()=>{const relevant=ts.filter(t=>payerType.value==='patient'||t.insurance_company_id);const div=document.createElement('div');div.className='allocrow formgrid';div.style.cssText='border:1px solid var(--line);padding:9px;border-radius:10px;margin-top:8px';div.innerHTML=field('treatment_id','درمان','select',{required:true,options:relevant.map(t=>({value:t.id,label:(t.description||'درمان')+' · '+money(t.gross_amount-t.discount_amount)}))})+field('alloc_amount','مبلغ تخصیص (تومان)','number',{required:true,min:1,step:1});$('allocRows').append(div)}
+}
+async function insurancePage(){
+ const [companies,claims]=await Promise.all([query('insurance_companies','*',{order:'created_at'}),query('insurance_claims','*',{order:'created_at'})]);cache.insurance=companies;
+ $('pageContent').innerHTML=head('بیمه‌ها و مطالبات','تعریف شرکت‌های بیمه و مشاهده مطالبات باز.',`<button class="btn" id="addIns">＋ شرکت بیمه</button>`)+panel('شرکت‌های بیمه',table(['نام شرکت','تلفن','نشانی','وضعیت'],companies.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.address||'—')}</td><td>${x.is_active?'فعال':'غیرفعال'}</td></tr>`).join('')))+panel('مطالبات بیمه',table(['شناسه درمان','مبلغ مطالبه','تأیید بیمه','وصول/وضعیت'],claims.map(c=>`<tr><td>${esc(c.treatment_id.slice(0,8))}…</td><td>${money(c.requested_amount)}</td><td>${money(c.approved_amount)}</td><td><span class="pill">${statusFa(c.status)}</span></td></tr>`).join('')));
+ $('addIns').onclick=()=>openModal('تعریف شرکت بیمه',`<div class="formgrid">${field('name','نام شرکت','text',{required:true})}${field('phone','تلفن','tel')}${field('address','نشانی','text',{wide:true})}${field('notes','یادداشت','textarea',{wide:true})}</div>`,async fd=>{const r=await sb.from('insurance_companies').insert({name:fd.get('name').trim(),phone:fval(fd,'phone'),address:fval(fd,'address'),notes:fval(fd,'notes')});if(r.error)throw r.error});
+}
+async function expensesPage(){
+ const ds=await query('clinic_expenses','*',{order:'expense_date'});cache.expenses=ds;
+ $('pageContent').innerHTML=head('هزینه‌های کلینیک','ثبت و پیگیری هزینه‌های جاری.',`<button class="btn" id="addExpense">＋ ثبت هزینه</button>`)+panel('فهرست هزینه‌ها',table(['عنوان','دسته‌بندی','مبلغ','تاریخ','توضیحات'],ds.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.category||'—')}</td><td>${money(x.amount)}</td><td>${dateFa(x.expense_date)}</td><td>${esc(x.description||'—')}</td></tr>`).join('')));
+ $('addExpense').onclick=()=>openModal('ثبت هزینه',`<div class="formgrid">${field('title','عنوان هزینه','text',{required:true})}${field('category','دسته‌بندی','text')}${field('amount','مبلغ (تومان)','number',{required:true,min:1,step:1})}${field('expense_date','تاریخ','date',{value:new Date().toISOString().slice(0,10)})}${field('description','توضیحات','textarea',{wide:true})}</div>`,async fd=>{const r=await sb.from('clinic_expenses').insert({title:fd.get('title').trim(),category:fval(fd,'category'),amount:Number(fd.get('amount')),expense_date:fval(fd,'expense_date'),description:fval(fd,'description'),created_by:currentUser.id});if(r.error)throw r.error});
+}
+async function ledgerPage(){
+ const rows=profile.role==='manager'?await query('doctor_ledger','*',{order:'created_at'}):await query('doctor_ledger','*',{order:'created_at'});
+ const docs=profile.role==='manager'?await query('doctors','id,full_name'):[];cache.ledger=rows;
+ $('pageContent').innerHTML=head('دفتر سهم پزشکان','سهم فقط از مبالغ واقعاً وصول‌شده محاسبه می‌شود.')+panel('دفتر مالی',table(['پزشک','مبلغ وصول‌شده','درصد سهم','سهم پزشک','سهم کلینیک','پرداخت‌شده به پزشک','تاریخ'],rows.map(x=>`<tr><td>${esc(docs.find(d=>d.id===x.doctor_id)?.full_name||'حساب من')}</td><td>${money(x.received_amount)}</td><td>${faNum(x.share_percent)}٪</td><td>${money(x.doctor_amount)}</td><td>${money(x.clinic_amount)}</td><td>${money(x.paid_to_doctor)}</td><td>${dateFa(x.created_at)}</td></tr>`).join('')));
+}
+async function usersPage(){
+ const ds=await query('profiles','*',{order:'created_at'});cache.profiles=ds;
+ $('pageContent').innerHTML=head('کاربران و سطح دسترسی','نقش کاربران را مدیریت کنید. ثبت‌نام‌های جدید به‌صورت منشی ایجاد می‌شوند.')+panel('فهرست کاربران',table(['نام','تلفن','نقش','وضعیت','عملیات'],ds.map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${roleFa(x.role)}</td><td>${x.is_active?'فعال':'غیرفعال'}</td><td><button class="btn secondary small" onclick="changeUser('${x.id}')">تغییر نقش/وضعیت</button></td></tr>`).join('')));
+ window.changeUser=id=>{const x=ds.find(p=>p.id===id);openModal('ویرایش دسترسی کاربر',`<div class="formgrid">${field('role','نقش','select',{value:x.role,options:[{value:'manager',label:'مدیر'},{value:'receptionist',label:'منشی'},{value:'doctor',label:'پزشک'}]})}${field('is_active','وضعیت','select',{value:String(x.is_active),options:[{value:'true',label:'فعال'},{value:'false',label:'غیرفعال'}]})}</div><p class="muted" style="font-size:11px">برای نقش پزشک، پس از ساخت حساب پزشک، حساب کاربری را در بخش پزشکان به پرونده پزشک متصل کنید.</p>`,async fd=>{const r=await sb.from('profiles').update({role:fd.get('role'),is_active:fd.get('is_active')==='true'}).eq('id',id);if(r.error)throw r.error})}
+}
+bootSession();
+</script>
+</body>
+</html>
