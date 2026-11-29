@@ -38,11 +38,12 @@ main{padding:24px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex
   <div class="field"><label>ایمیل</label><input id="email" type="email" autocomplete="username" placeholder="name@example.com"></div>
   <div class="field"><label>رمز عبور</label><input id="password" type="password" autocomplete="current-password" placeholder="حداقل ۶ کاراکتر"></div>
   <div id="confirmWrap" class="field hidden"><label>تکرار رمز عبور</label><input id="password2" type="password" placeholder="رمز را دوباره وارد کنید"></div>
+  <div id="signupRole" class="field hidden"><label>نقش در کلینیک</label><select id="requestedRole"><option value="receptionist">منشی</option><option value="doctor">پزشک</option></select></div>
   <button class="btn full" id="authAction">ورود</button>
   <div class="auth-switch"><button class="btn secondary" id="showSignup">ثبت‌نام</button><button class="btn ghost" id="showLogin">ورود</button></div>
   <button class="btn ghost full" id="forgotBtn">بازیابی رمز عبور</button>
   <div id="authMsg" class="msg"></div>
-  <p class="muted" style="font-size:10px;line-height:1.8;margin-top:18px">ثبت‌نام کاربران جدید با نقش منشی آغاز می‌شود. تعیین نقش پزشک یا مدیر فقط از طریق مدیر کلینیک انجام می‌شود.</p>
+  <p class="muted" style="font-size:10px;line-height:1.8;margin-top:18px">نقش انتخابی شما به‌عنوان درخواست ثبت می‌شود؛ فعال‌سازی دسترسی پزشک فقط با تأیید مدیر کلینیک انجام می‌شود.</p>
  </div>
 </section>
 
@@ -93,7 +94,7 @@ function friendlyError(err){
 }
 function showAuth(mode='login'){ $('authView').classList.remove('hidden');$('appView').classList.add('hidden');authMode(mode)}
 let authModeNow='login';
-function authMode(m){authModeNow=m;$('authTitle').textContent=m==='signup'?'ساخت حساب کاربری':m==='reset'?'بازیابی رمز عبور':'ورود به حساب';$('authSub').textContent=m==='signup'?'حساب کاربری خود را بسازید.':m==='reset'?'ایمیل حساب را وارد کنید.':'برای ادامه، اطلاعات حساب خود را وارد کنید.';$('signupName').classList.toggle('hidden',m!=='signup');$('confirmWrap').classList.toggle('hidden',m!=='signup');$('password').classList.toggle('hidden',m==='reset');$('authAction').textContent=m==='signup'?'ثبت‌نام':m==='reset'?'ارسال لینک بازیابی':'ورود';$('showSignup').classList.toggle('hidden',m==='signup');$('showLogin').classList.toggle('hidden',m==='login');setMsg($('authMsg'),'')}
+function authMode(m){authModeNow=m;$('authTitle').textContent=m==='signup'?'ساخت حساب کاربری':m==='reset'?'بازیابی رمز عبور':'ورود به حساب';$('authSub').textContent=m==='signup'?'حساب کاربری خود را بسازید.':m==='reset'?'ایمیل حساب را وارد کنید.':'برای ادامه، اطلاعات حساب خود را وارد کنید.';$('signupName').classList.toggle('hidden',m!=='signup');$('confirmWrap').classList.toggle('hidden',m!=='signup');$('signupRole').classList.toggle('hidden',m!=='signup');$('password').classList.toggle('hidden',m==='reset');$('authAction').textContent=m==='signup'?'ثبت‌نام':m==='reset'?'ارسال لینک بازیابی':'ورود';$('showSignup').classList.toggle('hidden',m==='signup');$('showLogin').classList.toggle('hidden',m==='login');setMsg($('authMsg'),'')}
 $('showSignup').onclick=()=>authMode('signup');$('showLogin').onclick=()=>authMode('login');$('forgotBtn').onclick=()=>authMode('reset');
 $('authAction').onclick=async()=>{
  const email=$('email').value.trim(),password=$('password').value;
@@ -103,7 +104,7 @@ $('authAction').onclick=async()=>{
    if(!$('fullName').value.trim())throw Error('نام و نام خانوادگی را وارد کنید.');
    if(password.length<6)throw Error('رمز عبور باید حداقل ۶ کاراکتر باشد.');
    if(password!==$('password2').value)throw Error('تکرار رمز عبور مطابقت ندارد.');
-   const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:$('fullName').value.trim()},emailRedirectTo:location.href.split('#')[0]}});if(error)throw error;
+   const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:$('fullName').value.trim(),requested_role:$('requestedRole').value},emailRedirectTo:location.href.split('#')[0]}});if(error)throw error;
    setMsg($('authMsg'),data.session?'ثبت‌نام انجام شد.':'ثبت‌نام انجام شد؛ ایمیل خود را تأیید کنید و سپس وارد شوید.','ok');
   }else if(authModeNow==='reset'){
    if(!email)throw Error('ایمیل را وارد کنید.');
@@ -256,7 +257,7 @@ async function ledgerPage(){
 }
 async function usersPage(){
  const ds=await query('profiles','*',{order:'created_at'});cache.profiles=ds;
- $('pageContent').innerHTML=head('کاربران و سطح دسترسی','نقش کاربران را مدیریت کنید. ثبت‌نام‌های جدید به‌صورت منشی ایجاد می‌شوند.')+panel('فهرست کاربران',table(['نام','تلفن','نقش','وضعیت','عملیات'],ds.map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${roleFa(x.role)}</td><td>${x.is_active?'فعال':'غیرفعال'}</td><td><button class="btn secondary small" onclick="changeUser('${x.id}')">تغییر نقش/وضعیت</button></td></tr>`).join('')));
+ $('pageContent').innerHTML=head('کاربران و سطح دسترسی','نقش درخواستی کاربر را ببینید و پس از بررسی، دسترسی نهایی را تعیین کنید.')+panel('فهرست کاربران',table(['نام','تلفن','نقش درخواستی','دسترسی فعلی','وضعیت','عملیات'],ds.map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${x.requested_role==='doctor'?'پزشک':'منشی'}</td><td>${roleFa(x.role)}</td><td>${x.is_active?'فعال':'غیرفعال'}</td><td><button class="btn secondary small" onclick="changeUser('${x.id}')">تغییر نقش/وضعیت</button></td></tr>`).join('')));
  window.changeUser=id=>{const x=ds.find(p=>p.id===id);openModal('ویرایش دسترسی کاربر',`<div class="formgrid">${field('role','نقش','select',{value:x.role,options:[{value:'manager',label:'مدیر'},{value:'receptionist',label:'منشی'},{value:'doctor',label:'پزشک'}]})}${field('is_active','وضعیت','select',{value:String(x.is_active),options:[{value:'true',label:'فعال'},{value:'false',label:'غیرفعال'}]})}</div><p class="muted" style="font-size:11px">برای نقش پزشک، پس از ساخت حساب پزشک، حساب کاربری را در بخش پزشکان به پرونده پزشک متصل کنید.</p>`,async fd=>{const r=await sb.from('profiles').update({role:fd.get('role'),is_active:fd.get('is_active')==='true'}).eq('id',id);if(r.error)throw r.error})}
 }
 bootSession();
