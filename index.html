@@ -81,7 +81,7 @@ const faNum = n => new Intl.NumberFormat('fa-IR').format(Number(n||0));
 const money = n => faNum(n)+' تومان';
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateFa = d => d ? new Date(d).toLocaleDateString('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}) : '—';
-function todayJalali(){return new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replace(/[^0-9/]/g,'/').replace(/\\/g,'/')}
+function todayJalali(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return p.year+'/'+String(p.month).padStart(2,'0')+'/'+String(p.day).padStart(2,'0')}
 function jalaliToGregorian(value){
  const normalized=String(value||'').trim().replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
  const m=normalized.match(/^([0-9]{3,4})[/\-]([0-9]{1,2})[/\-]([0-9]{1,2})$/);
