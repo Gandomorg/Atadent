@@ -30,6 +30,13 @@ main{padding:24px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex
 .topbar{height:calc(66px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
 @media(max-width:900px){.mobile-nav{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}main{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}}
 </style>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="application-name" content="آتادنت">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="آتادنت">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="apple-touch-icon" href="./icons/icon.svg">
 </head>
 <body>
 <section id="authView" class="auth-wrap">
@@ -329,6 +336,14 @@ async function usersPage(){
  window.changeUser=id=>{const x=ds.find(p=>p.id===id);openModal('ویرایش دسترسی کاربر',`<div class="formgrid">${field('role','نقش','select',{value:x.role,options:[{value:'manager',label:'مدیر'},{value:'receptionist',label:'منشی'},{value:'doctor',label:'پزشک'}]})}${field('is_active','وضعیت','select',{value:String(x.is_active),options:[{value:'true',label:'فعال'},{value:'false',label:'غیرفعال'}]})}</div><p class="muted" style="font-size:11px">برای نقش پزشک، پس از ساخت حساب پزشک، حساب کاربری را در بخش پزشکان به پرونده پزشک متصل کنید.</p>`,async fd=>{if(id===currentUser.id&&(fd.get('role')!=='manager'||fd.get('is_active')!=='true'))throw Error('نمی‌توانید نقش یا وضعیت حساب خودتان را کاهش دهید.');const r=await sb.from('profiles').update({role:fd.get('role'),is_active:fd.get('is_active')==='true'}).eq('id',id);if(r.error)throw r.error})}
 }
 bootSession();
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js', {scope: './'})
+      .catch(err => console.warn('Service worker registration failed:', err));
+  });
+}
 </script>
 </body>
 </html>
