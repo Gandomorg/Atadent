@@ -83,9 +83,10 @@ const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 const dateFa = d => d ? new Date(d).toLocaleDateString('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}) : '—';
 function todayJalali(){return new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replace(/[^0-9/]/g,'/').replace(/\\/g,'/')}
 function jalaliToGregorian(value){
- const m=String(value||'').trim().match(/^(\\d{3,4})[\\/-](\\d{1,2})[\\/-](\\d{1,2})$/);
+ const normalized=String(value||'').trim().replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+ const m=normalized.match(/^([0-9]{3,4})[/\-]([0-9]{1,2})[/\-]([0-9]{1,2})$/);
  if(!m)throw new Error('تاریخ را به شکل سال/ماه/روز شمسی وارد کنید؛ مانند ۱۴۰۵/۰۸/۰۸.');
- const jy=Number(m[1].replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c))),jm=Number(m[2]),jd=Number(m[3]);
+ const jy=Number(m[1]),jm=Number(m[2]),jd=Number(m[3]);
  if(jm<1||jm>12||jd<1||jd>31)throw new Error('تاریخ شمسی معتبر نیست.');
  const fmt=new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'});
  const start=Date.UTC(jy+621,2,15);
