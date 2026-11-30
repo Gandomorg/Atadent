@@ -116,7 +116,7 @@ function friendlyError(err){
 }
 function showAuth(mode='login'){ $('authView').classList.remove('hidden');$('appView').classList.add('hidden');authMode(mode)}
 let authModeNow='login';
-function authMode(m){authModeNow=m;$('authTitle').textContent=m==='signup'?'ساخت حساب کاربری':m==='reset'?'بازیابی رمز عبور':'ورود به حساب';$('authSub').textContent=m==='signup'?'حساب کاربری خود را بسازید.':m==='reset'?'ایمیل حساب را وارد کنید.':'برای ادامه، اطلاعات حساب خود را وارد کنید.';$('signupName').classList.toggle('hidden',m!=='signup');$('confirmWrap').classList.toggle('hidden',m!=='signup');$('signupRole').classList.toggle('hidden',m!=='signup');$('password').classList.toggle('hidden',m==='reset');$('authAction').textContent=m==='signup'?'ثبت‌نام':m==='reset'?'ارسال لینک بازیابی':'ورود';$('showSignup').classList.toggle('hidden',m==='signup');$('showLogin').classList.toggle('hidden',m==='login');setMsg($('authMsg'),'')}
+function authMode(m){authModeNow=m;$('authTitle').textContent=m==='signup'?'ساخت حساب کاربری':m==='reset'?'بازیابی رمز عبور':'ورود به حساب';$('authSub').textContent=m==='signup'?'حساب کاربری خود را بسازید.':m==='reset'?'ایمیل حساب را وارد کنید.':'برای ادامه، اطلاعات حساب خود را وارد کنید.';$('signupName').classList.toggle('hidden',m!=='signup');$('confirmWrap').classList.toggle('hidden',m!=='signup');$('signupRole').classList.toggle('hidden',m!=='signup');$('password').closest('.field').classList.toggle('hidden',m==='reset');$('authAction').textContent=m==='signup'?'ثبت‌نام':m==='reset'?'ارسال لینک بازیابی':'ورود';$('showSignup').classList.toggle('hidden',m==='signup'||m==='reset');$('showLogin').classList.toggle('hidden',m==='login');setMsg($('authMsg'),'')}
 $('showSignup').onclick=()=>authMode('signup');$('showLogin').onclick=()=>authMode('login');$('forgotBtn').onclick=()=>authMode('reset');
 $('authAction').onclick=async()=>{
  const email=$('email').value.trim(),password=$('password').value;
@@ -137,15 +137,27 @@ $('authAction').onclick=async()=>{
  }catch(e){setMsg($('authMsg'),friendlyError(e),'error')}
 };
 $('logoutBtn').onclick=async()=>{await sb.auth.signOut();showAuth()};
-async function bootSession(){const {data}=await sb.auth.getSession();if(data.session)await enterApp(data.session.user);else showAuth();sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session&&!currentUser)enterApp(session.user);if(event==='PASSWORD_RECOVERY'){recoveryMode=true;if(profile){recoveryMode=false;setNewPassword()}}if(event==='SIGNED_OUT'){currentUser=null;profile=null;showAuth()}})}
+let recoveryModalShown=false;
+function requestPasswordRecovery(){recoveryMode=true;if(!recoveryModalShown){recoveryModalShown=true;setNewPassword()}}
+async function bootSession(){
+ sb.auth.onAuthStateChange((event,session)=>{
+  if(event==='PASSWORD_RECOVERY'){requestPasswordRecovery();return}
+  if(event==='SIGNED_IN'&&session&&!currentUser){Promise.resolve().then(()=>enterApp(session.user))}
+  if(event==='SIGNED_OUT'){currentUser=null;profile=null;recoveryMode=false;recoveryModalShown=false;showAuth()}
+ });
+ const {data,error}=await sb.auth.getSession();
+ if(error){showAuth();setMsg($('authMsg'),'خطا در بررسی نشست کاربری: '+friendlyError(error),'error');return}
+ if(data.session)await enterApp(data.session.user);else if(!recoveryMode)showAuth();
+ if(recoveryMode&&data.session)requestPasswordRecovery();
+}
 async function enterApp(user){
  currentUser=user;
  const {data,error}=await sb.from('profiles').select('id,full_name,role,is_active').eq('id',user.id).maybeSingle();
  if(error){showAuth();setMsg($('authMsg'),'خطا در دریافت اطلاعات حساب: '+friendlyError(error),'error');return}
  if(!data||!data.is_active){await sb.auth.signOut();setMsg($('authMsg'),'حساب شما هنوز فعال نشده است. با مدیر کلینیک تماس بگیرید.','error');return}
- profile=data;$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('brandUserLabel').textContent=data.full_name+' · '+roleFa(data.role);renderNav();await go('dashboard');if(recoveryMode){recoveryMode=false;setNewPassword()}
+ profile=data;$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('brandUserLabel').textContent=data.full_name+' · '+roleFa(data.role);renderNav();await go('dashboard');if(recoveryMode)requestPasswordRecovery()
 }
-function setNewPassword(){openModal('تعیین رمز عبور جدید',`<div class="formgrid">${field('new_password','رمز عبور جدید','password',{required:true,wide:true})}${field('new_password2','تکرار رمز عبور','password',{required:true,wide:true})}</div>`,async fd=>{const p=fd.get('new_password');if(p.length<6)throw Error('رمز عبور باید حداقل ۶ کاراکتر باشد.');if(p!==fd.get('new_password2'))throw Error('تکرار رمز عبور مطابقت ندارد.');const r=await sb.auth.updateUser({password:p});if(r.error)throw r.error},'ذخیره رمز جدید')}
+function setNewPassword(){openModal('تعیین رمز عبور جدید',`<div class="formgrid">${field('new_password','رمز عبور جدید','password',{required:true,wide:true})}${field('new_password2','تکرار رمز عبور','password',{required:true,wide:true})}</div>`,async fd=>{const p=fd.get('new_password');if(p.length<6)throw Error('رمز عبور باید حداقل ۶ کاراکتر باشد.');if(p!==fd.get('new_password2'))throw Error('تکرار رمز عبور مطابقت ندارد.');const r=await sb.auth.updateUser({password:p});if(r.error)throw r.error;recoveryMode=false;recoveryModalShown=false;setMsg($('authMsg'),'رمز عبور با موفقیت تغییر کرد.','ok')},'ذخیره رمز جدید')}
 function roleFa(r){return ({manager:'مدیر',receptionist:'منشی',doctor:'پزشک'})[r]||r}
 function renderNav(){const html=navItems.filter(x=>x[3].includes(profile.role)).map(x=>`<button class="navbtn ${currentPage===x[0]?'active':''}" data-page="${x[0]}"><span class="ico">${x[1]}</span>${x[2]}</button>`).join('');$('sideNav').innerHTML=html+'<div class="sidefoot">نسخه آغازین · اتصال آنلاین</div>';$('mobileNav').innerHTML=html;document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page))}
 async function query(table,select='*',opts={}){let q=sb.from(table).select(select);if(opts.order)q=q.order(opts.order,{ascending:opts.ascending??false});if(opts.limit)q=q.limit(opts.limit);const {data,error}=await q;if(error)throw error;return data||[]}
