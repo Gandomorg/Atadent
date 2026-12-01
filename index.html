@@ -54,6 +54,18 @@ main{padding:24px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex
  .mobile-nav>.mobile-more-trigger{grid-column:auto!important}
 }
 
+/* Mobile width alignment: prevent a narrow fixed nav and horizontal page overflow */
+@media(max-width:900px){
+ html,body{width:100%;max-width:100%;overflow-x:hidden}
+ #appView.app{width:100%;max-width:100%;min-width:0;overflow-x:clip}
+ #appView .layout, #appView main{width:100%;max-width:100%;min-width:0}
+ #appView .mobile-nav{
+  left:0!important;right:0!important;width:auto!important;
+  max-width:none!important;min-width:0!important;
+ }
+ #appView .mobile-nav>*{min-width:0!important}
+}
+
 /* Desktop navigation: keep every menu item reachable on short screens */
 @media (min-width:901px){
  .layout{align-items:stretch}
