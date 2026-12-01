@@ -296,7 +296,7 @@ async function dashboard(){
   panel('جزئیات مطالبات بیمه',table(['شرکت بیمه','مبلغ مطالبه','تأیید بیمه','وصول‌شده','مانده طلب','وضعیت'],rows))+
   '<div class="notice">مبالغ به تومان هستند. درآمد بر اساس دریافت‌های ثبت‌شده و هزینه‌ها بر اساس هزینه‌های ثبت‌شده کلینیک محاسبه می‌شوند.</div>';
 }
-async async function patientsPage(){
+async function patientsPage(){
  const isDoctor=profile.role==='doctor';
  const data=await query('patients','*',{order:'created_at'});cache.patients=data;
  let balances=[];
