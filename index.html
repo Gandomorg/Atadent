@@ -464,7 +464,7 @@ async function paymentModal(){
   const installmentId=fd.get('installment_id');const r=installmentId?await sb.rpc('record_installment_payment',{p_installment_id:installmentId,p_payer_type:payer,p_patient_id:args.p_patient_id,p_amount:amount,p_payment_method:args.p_payment_method,p_allocations:allocations,p_description:args.p_description}):await sb.rpc('record_clinic_payment',args);if(r.error)throw r.error;
  },'ثبت دریافت');
  const f=$('modalForm').elements,payerType=f.payer_type,selectWrap=$('payerSelect');
- const relevantTs=()=>payerType.value==='patient'?ts.filter(t=>t.patient_id===f.patient_id?.value):ts.filter(t=>t.insurance_company_id&&t.insurance_company_id===f.insurance_company_id?.value);
+ const relevantTs=()=>{const inst=installments.find(x=>x.id===f.installment_id?.value);if(inst)return ts.filter(t=>t.invoice_id===inst.invoice_id);return payerType.value==='patient'?ts.filter(t=>t.patient_id===f.patient_id?.value):ts.filter(t=>t.insurance_company_id&&t.insurance_company_id===f.insurance_company_id?.value)};
  const allocRow=()=>{
   const options=relevantTs();
   const first=options[0];
@@ -474,7 +474,7 @@ async function paymentModal(){
  function bindAllocRows(){document.querySelectorAll('.allocrow').forEach(row=>{const sel=row.querySelector('[name=treatment_id]');if(sel&&!sel.dataset.shareBound){sel.dataset.shareBound='1';sel.onchange=()=>{const t=ts.find(x=>x.id===sel.value);const d=doctors.find(x=>x.id===t?.doctor_id);row.querySelector('[name=share_percent]').value=d?.share_percent??0;};}})}
  function refreshAlloc(){$('allocRows').innerHTML=allocRow();bindAllocRows()}
  function setPayer(){selectWrap.innerHTML=payerType.value==='patient'?field('patient_id','بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))}):field('insurance_company_id','شرکت بیمه','select',{required:true,options:ins.map(x=>({value:x.id,label:x.name}))});const sel=selectWrap.querySelector('select');if(sel)sel.onchange=refreshAlloc;refreshAlloc()}
- payerType.onchange=setPayer;setPayer();$('addAlloc').onclick=()=>{$('allocRows').insertAdjacentHTML('beforeend',allocRow());bindAllocRows()};
+ payerType.onchange=setPayer;setPayer();f.installment_id.onchange=()=>{const chosen=installments.find(x=>x.id===f.installment_id.value);if(chosen){payerType.value='patient';setPayer();const invoice=inv.find(x=>x.id===chosen.invoice_id);if(invoice&&f.patient_id)f.patient_id.value=invoice.patient_id;f.invoice_id.value=chosen.invoice_id;refreshAlloc()}else refreshAlloc()};$('addAlloc').onclick=()=>{$('allocRows').insertAdjacentHTML('beforeend',allocRow());bindAllocRows()};
 }
 async function insurancePage(){
  const [companies,claims]=await Promise.all([query('insurance_companies','*',{order:'created_at'}),query('insurance_claims','*',{order:'created_at'})]);cache.insurance=companies;
