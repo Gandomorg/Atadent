@@ -307,7 +307,7 @@ async function patientsPage(){
  if(!isDoctor)balances=await query('patient_invoice_balances','*');
  const rows=data.map(x=>{
   const due=isDoctor?null:balances.filter(b=>b.patient_id===x.id).reduce((sum,b)=>sum+Number(b.patient_balance||0),0);
-  return `<tr><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.national_code||'—')}</td>${isDoctor?'':`<td>${money(due)}</td>`}<td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" onclick="openPatientFile('${x.id}')">پرونده</button>${isDoctor?'':` <button class="btn ghost small" onclick="editPatient('${x.id}')">ویرایش</button>`}</td></tr>`;
+  return `<tr onclick="openPatientFile('${x.id}')" style="cursor:pointer" title="برای مشاهده سوابق درمانی انتخاب کنید"><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.national_code||'—')}</td>${isDoctor?'':`<td>${money(due)}</td>`}<td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" onclick="event.stopPropagation();openPatientFile('${x.id}')">پرونده</button>${isDoctor?'':` <button class="btn ghost small" onclick="event.stopPropagation();editPatient('${x.id}')">ویرایش</button>`}</td></tr>`;
  }).join('');
  const headers=isDoctor?['نام بیمار','تلفن','کد ملی','تاریخ ثبت','پرونده']:['نام بیمار','تلفن','کد ملی','مانده بدهی','تاریخ ثبت','عملیات'];
  $('pageContent').innerHTML=head('پرونده بیماران',isDoctor?'پرونده بیماران تخصیص‌یافته به شما و سوابق درمانی آن‌ها.':'پرونده، سوابق پزشکی و مانده بدهی هر بیمار.',isDoctor?'':`<button class="btn" id="addPatient">＋ بیمار جدید</button>`)+panel('فهرست بیماران',table(headers,rows),`<input class="search" id="tableSearch" placeholder="جستجوی نام، بخشی از نام، کد ملی یا تلفن…">`);
