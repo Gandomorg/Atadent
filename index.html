@@ -120,7 +120,7 @@ const $ = id => document.getElementById(id);
 let currentUser=null, profile=null, currentPage='dashboard', cache={};
 const navItems=[
  ['dashboard','▦','داشبورد',['manager','receptionist','doctor']],
- ['patients','♙','بیماران',['manager','receptionist']],
+ ['patients','♙','بیماران',['manager','receptionist','doctor']],
  ['doctors','⚕','پزشکان',['manager','receptionist']],
  ['services','✚','خدمات',['manager','receptionist']],
  ['treatments','▤','درمان‌ها',['manager','receptionist','doctor']],
@@ -296,15 +296,34 @@ async function dashboard(){
   panel('جزئیات مطالبات بیمه',table(['شرکت بیمه','مبلغ مطالبه','تأیید بیمه','وصول‌شده','مانده طلب','وضعیت'],rows))+
   '<div class="notice">مبالغ به تومان هستند. درآمد بر اساس دریافت‌های ثبت‌شده و هزینه‌ها بر اساس هزینه‌های ثبت‌شده کلینیک محاسبه می‌شوند.</div>';
 }
-async function patientsPage(){
- const [data,balances]=await Promise.all([query('patients','*',{order:'created_at'}),query('patient_invoice_balances','*')]);cache.patients=data;
+async async function patientsPage(){
+ const isDoctor=profile.role==='doctor';
+ const data=await query('patients','*',{order:'created_at'});cache.patients=data;
+ let balances=[];
+ if(!isDoctor)balances=await query('patient_invoice_balances','*');
  const rows=data.map(x=>{
-  const due=balances.filter(b=>b.patient_id===x.id).reduce((s,b)=>s+Number(b.patient_balance||0),0);
-  return `<tr><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.national_code||'—')}</td><td>${money(due)}</td><td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" onclick="editPatient('${x.id}')">ویرایش</button></td></tr>`;
+  const due=isDoctor?null:balances.filter(b=>b.patient_id===x.id).reduce((sum,b)=>sum+Number(b.patient_balance||0),0);
+  return `<tr><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.national_code||'—')}</td>${isDoctor?'':`<td>${money(due)}</td>`}<td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" onclick="openPatientFile('${x.id}')">پرونده</button>${isDoctor?'':` <button class="btn ghost small" onclick="editPatient('${x.id}')">ویرایش</button>`}</td></tr>`;
  }).join('');
- $('pageContent').innerHTML=head('پرونده بیماران','پرونده، سوابق پزشکی و مانده بدهی هر بیمار.',`<button class="btn" id="addPatient">＋ بیمار جدید</button>`)+panel('فهرست بیماران',table(['نام بیمار','تلفن','کد ملی','مانده بدهی','تاریخ ثبت',''],rows),`<input class="search" id="tableSearch" placeholder="جستجو در فهرست…">`);
- $('addPatient').onclick=()=>patientModal();bindSearch();
+ const headers=isDoctor?['نام بیمار','تلفن','کد ملی','تاریخ ثبت','پرونده']:['نام بیمار','تلفن','کد ملی','مانده بدهی','تاریخ ثبت','عملیات'];
+ $('pageContent').innerHTML=head('پرونده بیماران',isDoctor?'پرونده بیماران تخصیص‌یافته به شما و سوابق درمانی آن‌ها.':'پرونده، سوابق پزشکی و مانده بدهی هر بیمار.',isDoctor?'':`<button class="btn" id="addPatient">＋ بیمار جدید</button>`)+panel('فهرست بیماران',table(headers,rows),`<input class="search" id="tableSearch" placeholder="جستجوی نام، بخشی از نام، کد ملی یا تلفن…">`);
+ if(!isDoctor)$('addPatient').onclick=()=>patientModal();bindSearch();
 }
+async function openPatientFile(id){
+ const p=cache.patients.find(x=>x.id===id);if(!p)return;
+ let treatments=[];
+ if(profile.role==='doctor'){
+  const r=await sb.rpc('get_my_treatments');if(r.error)throw r.error;treatments=(r.data||[]).filter(t=>t.patient_id===id);
+ }else treatments=await query('treatments','*',{order:'treatment_date'});
+ treatments=treatments.filter(t=>t.patient_id===id).sort((a,b)=>new Date(b.treatment_date)-new Date(a.treatment_date));
+ const [doctors,services]=await Promise.all([query('doctors','id,full_name'),query('services','id,title')]);
+ const rows=treatments.map(t=>`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(doctors.find(d=>d.id===t.doctor_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>${esc(t.description||'—')}</td>${profile.role==='doctor'?'':`<td>${money(t.gross_amount||0)}</td><td>${money(t.discount_amount||0)}</td>`}</tr>`).join('');
+ const headers=profile.role==='doctor'?['تاریخ','پزشک','خدمت','شرح']:['تاریخ','پزشک','خدمت','شرح','مبلغ اولیه','تخفیف'];
+ const root=$('modalRoot');
+ root.innerHTML=`<div class="modalback" id="patientFileBack"><div class="modal" style="width:min(850px,100%)"><div class="modalhead"><h3>پرونده الکترونیک · ${esc(p.full_name)}</h3><button class="close" id="patientFileClose">✕</button></div><div class="cards"><div class="stat"><small>شماره تماس</small><strong style="font-size:15px">${esc(p.phone||'—')}</strong></div><div class="stat"><small>کد ملی</small><strong style="font-size:15px">${esc(p.national_code||'—')}</strong></div></div><section class="panel"><div class="panelhead"><h3>سوابق پزشکی</h3></div><p>${esc(p.medical_history||'ثبت نشده')}</p></section><section class="panel"><div class="panelhead"><h3>یادداشت پرونده</h3></div><p>${esc(p.notes||'ثبت نشده')}</p></section><section class="panel"><div class="panelhead"><h3>تاریخچه مراجعات و خدمات</h3></div>${table(headers,rows)}</section><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="patientFileClose2">بستن</button></div></div></div>`;
+ const close=()=>root.innerHTML='';$('patientFileClose').onclick=close;$('patientFileClose2').onclick=close;$('patientFileBack').onclick=e=>{if(e.target.id==='patientFileBack')close()};
+}
+window.openPatientFile=id=>openPatientFile(id);
 function patientModal(x=null){openModal(x?'ویرایش پرونده بیمار':'ثبت بیمار جدید',`<div class="formgrid">${field('full_name','نام و نام خانوادگی','text',{required:true,value:x?.full_name})}${field('phone','شماره تماس','tel',{value:x?.phone})}${field('national_code','کد ملی','text',{value:x?.national_code})}${field('gender','جنسیت','select',{value:x?.gender||'',options:[{value:'',label:'انتخاب نشده'},{value:'male',label:'مرد'},{value:'female',label:'زن'}]})}${field('medical_history','سوابق پزشکی','textarea',{value:x?.medical_history,wide:true})}${field('notes','یادداشت','textarea',{value:x?.notes,wide:true})}</div>`,async fd=>{const obj={full_name:fd.get('full_name').trim(),phone:fval(fd,'phone'),national_code:fval(fd,'national_code'),gender:fval(fd,'gender'),medical_history:fval(fd,'medical_history'),notes:fval(fd,'notes')};let r=x?await sb.from('patients').update(obj).eq('id',x.id):await sb.from('patients').insert({...obj,created_by:currentUser.id});if(r.error)throw r.error});}
 window.editPatient=id=>patientModal(cache.patients.find(x=>x.id===id));
 function bindSearch(){const s=$('tableSearch');if(s)s.oninput=()=>{const q=s.value.toLowerCase();document.querySelectorAll('tbody tr').forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none')}}
@@ -324,15 +343,26 @@ function serviceModal(x=null){openModal(x?'ویرایش خدمت':'تعریف خ
 async function treatmentsPage(){
  let data=[];
  if(profile.role==='doctor'){const r=await sb.rpc('get_my_treatments');if(r.error)throw r.error;data=r.data||[]}
- else {data=await query('treatments','*',{order:'treatment_date'})}
- const [patients,doctors,services]=await Promise.all([profile.role==='doctor'?Promise.resolve([]):query('patients','id,full_name'),profile.role==='doctor'?Promise.resolve([]):query('doctors','id,full_name'),profile.role==='doctor'?Promise.resolve([]):query('services','id,title')]);
- cache.treatments=data;
+ else data=await query('treatments','*',{order:'treatment_date'});
  const isDoctor=profile.role==='doctor';
+ const [patients,doctors,services]=await Promise.all([
+  query('patients','id,full_name'),
+  query('doctors','id,full_name,profile_id'),
+  query('services','id,title,default_price')
+ ]);
+ cache.treatments=data;
  const rows=data.map(t=>isDoctor
-  ?`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(t.description||'—')}</td><td><span class="pill">${esc(t.status)}</span></td></tr>`
-  :`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(patients.find(x=>x.id===t.patient_id)?.full_name||'—')}</td><td>${esc(doctors.find(x=>x.id===t.doctor_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>${t.gross_amount!==undefined?money(t.gross_amount):'—'}</td><td><span class="pill">${esc(t.status)}</span></td></tr>`).join('');
- $('pageContent').innerHTML=head('درمان‌ها',isDoctor?'فقط فهرست درمان‌های تخصیص‌یافته به شما.':'ثبت خدمات انجام‌شده و مشاهده سوابق درمان.',isDoctor?'':`<button class="btn" id="addTreatment">＋ ثبت درمان</button>`)+panel('فهرست درمان‌ها',table(isDoctor?['تاریخ','شرح درمان','وضعیت']:['تاریخ','بیمار','پزشک','خدمت','مبلغ','وضعیت'],rows));
- if(profile.role!=='doctor')$('addTreatment').onclick=()=>treatmentModal(patients,doctors,services);
+  ?`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(patients.find(x=>x.id===t.patient_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td><span class="pill">${esc(t.status)}</span></td></tr>`
+  :`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(patients.find(x=>x.id===t.patient_id)?.full_name||'—')}</td><td>${esc(doctors.find(x=>x.id===t.doctor_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>${money(t.gross_amount)}</td><td><span class="pill">${esc(t.status)}</span></td></tr>`).join('');
+ $('pageContent').innerHTML=head('درمان‌ها',isDoctor?'ثبت خدمات درمانی پرونده‌های تخصیص‌یافته؛ اطلاعات مالی در دسترس نیست.':'ثبت خدمات انجام‌شده و مشاهده سوابق درمان.',`<button class="btn" id="addTreatment">＋ ${isDoctor?'ثبت خدمت بیمار':'ثبت درمان'}</button>`)+panel('فهرست درمان‌ها',table(isDoctor?['تاریخ','بیمار','خدمت','وضعیت']:['تاریخ','بیمار','پزشک','خدمت','مبلغ','وضعیت'],rows));
+ $('addTreatment').onclick=()=>isDoctor?doctorTreatmentModal(patients,services,doctors.find(d=>d.profile_id===currentUser.id)):treatmentModal(patients,doctors,services);
+}
+async function doctorTreatmentModal(patients,services,doctor){
+ if(!doctor)throw new Error('حساب پزشک به پرونده پزشک متصل نشده است؛ مدیر باید اتصال را تکمیل کند.');
+ openModal('ثبت خدمت در پرونده بیمار',`<div class="formgrid">${field('patient_id','بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))})}${field('service_id','خدمت','select',{required:true,options:services.map(x=>({value:x.id,label:x.title}))})}${field('treatment_date','تاریخ انجام خدمت','jalali',{required:true,value:todayJalali()})}${field('description','شرح خدمت و یادداشت بالینی','textarea',{wide:true})}</div><p class="muted" style="font-size:11px">این ثبت فقط در پرونده درمانی ذخیره می‌شود و پزشک به قیمت، تخفیف، فاکتور یا اطلاعات مالی دسترسی ندارد.</p>`,async fd=>{
+  const r=await sb.from('treatments').insert({patient_id:fd.get('patient_id'),doctor_id:doctor.id,service_id:fd.get('service_id'),description:fval(fd,'description'),treatment_date:new Date(jalaliToGregorian(fd.get('treatment_date'))+'T12:00:00').toISOString(),gross_amount:0,discount_amount:0,status:'completed',created_by:currentUser.id});
+  if(r.error)throw r.error;
+ });
 }
 async function treatmentModal(patients,doctors,services){
  const ins=await query('insurance_companies','id,name').catch(()=>[]);
@@ -359,6 +389,13 @@ async function treatmentModal(patients,doctors,services){
   throw err;
  }
  });
+ const serviceSelect=$('modalForm')?.querySelector('[name="service_id"]');
+ const priceInput=$('modalForm')?.querySelector('[name="gross_amount"]');
+ if(serviceSelect&&priceInput){
+  const applyServicePrice=()=>{const selected=services.find(x=>x.id===serviceSelect.value);if(selected)priceInput.value=Number(selected.default_price||0)};
+  serviceSelect.addEventListener('change',applyServicePrice);
+  applyServicePrice();
+ }
 }
 async function invoicesPage(){
  const [inv,pat,balances]=await Promise.all([query('invoices','*',{order:'created_at'}),query('patients','id,full_name'),query('patient_invoice_balances','*',{order:'created_at'})]);
