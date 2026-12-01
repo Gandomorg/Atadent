@@ -343,9 +343,44 @@ async function ledgerPage(){
  $('pageContent').innerHTML=head('دفتر سهم پزشکان','سهم فقط از مبالغ واقعاً وصول‌شده محاسبه می‌شود.')+panel('دفتر مالی',table(['پزشک','مبلغ وصول‌شده','درصد سهم','سهم پزشک','سهم کلینیک','پرداخت‌شده به پزشک','تاریخ'],rows.map(x=>`<tr><td>${esc(docs.find(d=>d.id===x.doctor_id)?.full_name||'حساب من')}</td><td>${money(x.received_amount)}</td><td>${faNum(x.share_percent)}٪</td><td>${money(x.doctor_amount)}</td><td>${money(x.clinic_amount)}</td><td>${money(x.paid_to_doctor)}</td><td>${dateFa(x.created_at)}</td></tr>`).join('')));
 }
 async function usersPage(){
- const ds=await query('profiles','*',{order:'created_at'});cache.profiles=ds;
- $('pageContent').innerHTML=head('کاربران و سطح دسترسی','نقش درخواستی کاربر را ببینید و پس از بررسی، دسترسی نهایی را تعیین کنید.')+panel('فهرست کاربران',table(['نام','تلفن','نقش درخواستی','دسترسی فعلی','وضعیت','عملیات'],ds.map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${x.requested_role==='doctor'?'پزشک':'منشی'}</td><td>${roleFa(x.role)}</td><td>${x.is_active?'فعال':'غیرفعال'}</td><td><button class="btn secondary small" onclick="changeUser('${x.id}')">تغییر نقش/وضعیت</button></td></tr>`).join('')));
- window.changeUser=id=>{const x=ds.find(p=>p.id===id);openModal('ویرایش دسترسی کاربر',`<div class="formgrid">${field('role','نقش','select',{value:x.role,options:[{value:'manager',label:'مدیر'},{value:'receptionist',label:'منشی'},{value:'doctor',label:'پزشک'}]})}${field('is_active','وضعیت','select',{value:String(x.is_active),options:[{value:'true',label:'فعال'},{value:'false',label:'غیرفعال'}]})}</div><p class="muted" style="font-size:11px">برای نقش پزشک، پس از ساخت حساب پزشک، حساب کاربری را در بخش پزشکان به پرونده پزشک متصل کنید.</p>`,async fd=>{if(id===currentUser.id&&(fd.get('role')!=='manager'||fd.get('is_active')!=='true'))throw Error('نمی‌توانید نقش یا وضعیت حساب خودتان را کاهش دهید.');const r=await sb.from('profiles').update({role:fd.get('role'),is_active:fd.get('is_active')==='true'}).eq('id',id);if(r.error)throw r.error})}
+ const {data:ds,error}=await sb.rpc('admin_list_users');
+ if(error)throw error;
+ cache.profiles=ds||[];
+ const users=cache.profiles;
+ const managerCount=users.filter(x=>x.role==='manager'&&x.is_active).length;
+ $('pageContent').innerHTML=head('مدیریت کاربران','فهرست همه ثبت‌نام‌کنندگان، وضعیت تأیید ایمیل و مدیریت نقش و دسترسی.')+
+  '<div class="cards">'+
+  '<div class="stat"><small>کل کاربران</small><strong>'+faNum(users.length)+'</strong></div>'+
+  '<div class="stat"><small>مدیران فعال</small><strong>'+faNum(managerCount)+'</strong></div>'+
+  '<div class="stat"><small>ایمیل تأییدشده</small><strong>'+faNum(users.filter(x=>x.email_confirmed).length)+'</strong></div>'+
+  '<div class="stat"><small>ایمیل تأییدنشده</small><strong>'+faNum(users.filter(x=>!x.email_confirmed).length)+'</strong></div>'+
+  '</div>'+
+  panel('فهرست کاربران','<div class="toolbar" style="margin-bottom:12px"><input id="userSearch" class="search" placeholder="جست‌وجو با نام یا ایمیل"><span class="muted" style="font-size:11px">تغییر نقش فقط برای مدیران مجاز است.</span></div><div id="usersTable"></div>');
+ const draw=()=>{
+  const term=($('userSearch')?.value||'').trim().toLowerCase();
+  const shown=users.filter(x=>(x.full_name||'').toLowerCase().includes(term)||(x.email||'').toLowerCase().includes(term));
+  $('usersTable').innerHTML=table(['نام','ایمیل','نقش درخواستی','نقش فعلی','تأیید ایمیل','وضعیت حساب','عملیات'],shown.map(x=>'<tr>'+
+   '<td>'+esc(x.full_name||'—')+'</td><td dir="ltr" style="text-align:right">'+esc(x.email||'—')+'</td>'+
+   '<td>'+roleFa(x.requested_role)+'</td><td><span class="pill">'+roleFa(x.role)+'</span></td>'+
+   '<td>'+(x.email_confirmed?'<span class="pill" style="background:#e6f2ef;color:#17645b">تأییدشده</span>':'<span class="pill" style="background:#fff3dc;color:#8a6424">تأییدنشده</span>')+'</td>'+
+   '<td>'+(x.is_active?'فعال':'غیرفعال')+'</td>'+
+   '<td><button class="btn secondary small" data-user-edit="'+esc(x.user_id)+'">ویرایش</button></td></tr>').join(''));
+  document.querySelectorAll('[data-user-edit]').forEach(b=>b.onclick=()=>changeUser(b.dataset.userEdit));
+ };
+ $('userSearch').addEventListener('input',draw);
+ const changeUser=id=>{
+  const x=users.find(p=>p.user_id===id);if(!x)return;
+  openModal('ویرایش کاربر · '+esc(x.full_name||x.email),'<div class="notice">ایمیل: <span dir="ltr">'+esc(x.email)+'</span><br>وضعیت تأیید ایمیل: '+(x.email_confirmed?'تأییدشده':'تأییدنشده')+'</div><div class="formgrid">'+
+   field('role','نقش','select',{value:x.role,options:[{value:'manager',label:'مدیر کل'},{value:'doctor',label:'پزشک'},{value:'receptionist',label:'پذیرش'}]})+
+   field('is_active','وضعیت حساب','select',{value:String(x.is_active),options:[{value:'true',label:'فعال'},{value:'false',label:'غیرفعال'}]})+
+   '</div><p class="muted" style="font-size:11px">اگر نقش کاربر را به پزشک تغییر می‌دهید، باید حساب او را در بخش پزشکان به پرونده پزشک متصل کنید. آخرین مدیر فعال قابل غیرفعال‌سازی یا تنزل نقش نیست.</p>',
+   async fd=>{
+    if(id===currentUser.id&&(fd.get('role')!=='manager'||fd.get('is_active')!=='true'))throw Error('برای جلوگیری از قفل‌شدن مدیریت، نمی‌توانید نقش یا وضعیت حساب خودتان را کاهش دهید.');
+    const r=await sb.rpc('admin_update_user',{p_user_id:id,p_role:fd.get('role'),p_is_active:fd.get('is_active')==='true'});
+    if(r.error)throw r.error;
+   });
+ };
+ draw();
 }
 bootSession();
 </script>
