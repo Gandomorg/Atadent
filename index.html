@@ -29,6 +29,14 @@ main{padding:24px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex
 @media(max-width:560px){.grid2{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.formgrid .wide{grid-column:auto}.pagehead{align-items:center}.pagehead p{max-width:240px}.stat{padding:13px}.stat strong{font-size:19px}.panel{padding:13px}}
 .topbar{height:calc(66px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
 @media(max-width:900px){.mobile-nav{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}main{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}}@media(max-width:420px){.mobile-more-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Desktop navigation: keep every menu item reachable on short screens */
+@media (min-width:901px){
+ .layout{align-items:stretch}
+ .sidebar{position:sticky;top:calc(66px + env(safe-area-inset-top,0px));height:calc(100dvh - 66px - env(safe-area-inset-top,0px));min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;align-self:start;scrollbar-gutter:stable}
+ .sidebar .navbtn{flex:0 0 auto;min-height:42px;width:100%}
+ .sidebar .sidefoot{flex:0 0 auto}
+}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="application-name" content="آتادنت">
