@@ -177,7 +177,8 @@ function renderNav(){
  const more=allowed.filter(x=>!primaryIds.includes(x[0]));
  const mobileHtml=primary.map(x=>`<button class="navbtn ${currentPage===x[0]?'active':''}" data-page="${x[0]}"><span class="ico">${x[1]}</span>${x[2]}</button>`).join('');
  const moreActive=more.some(x=>x[0]===currentPage);
- $('mobileNav').innerHTML=mobileHtml+(more.length?`<button class="mobile-more-trigger ${moreActive?'active':''}" id="mobileMoreBtn"><span class="ico">☷</span>بیشتر</button>`:'');
+ const showMore=profile.role==='manager'||more.length>0;
+ $('mobileNav').innerHTML=mobileHtml+(showMore?`<button class="mobile-more-trigger ${moreActive?'active':''}" id="mobileMoreBtn"><span class="ico">☷</span>بیشتر</button>`:'');
  document.querySelectorAll('#sideNav [data-page],#mobileNav [data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));
  const moreBtn=$('mobileMoreBtn');if(moreBtn)moreBtn.onclick=()=>openMobileMore(more);
 }
@@ -216,7 +217,8 @@ async function go(page){
   else if(page==='expenses')await expensesPage();
   else if(page==='ledger')await ledgerPage();
   else if(page==='users')await usersPage();
- }catch(e){root.innerHTML=head('خطا در بارگذاری','')+`<div class="notice">${esc(friendlyError(e))}</div><button class="btn" onclick="go('${page}')">تلاش دوباره</button>`}
+  renderNav();
+ }catch(e){root.innerHTML=head('خطا در بارگذاری','')+`<div class="notice">${esc(friendlyError(e))}</div><button class="btn" onclick="go('${page}')">تلاش دوباره</button>`;renderNav()}
 }
 const JMONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 const jFmt=new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'});
