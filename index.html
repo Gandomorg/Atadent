@@ -314,18 +314,25 @@ async function patientsPage(){
  if(!isDoctor)$('addPatient').onclick=()=>patientModal();bindSearch();
 }
 async function openPatientFile(id){
- const p=cache.patients.find(x=>x.id===id);if(!p)return;
- let treatments=[];
- if(profile.role==='doctor'){
-  const r=await sb.rpc('get_my_treatments');if(r.error)throw r.error;treatments=(r.data||[]).filter(t=>t.patient_id===id);
- }else treatments=await query('treatments','*',{order:'treatment_date'});
- treatments=treatments.filter(t=>t.patient_id===id).sort((a,b)=>new Date(b.treatment_date)-new Date(a.treatment_date));
- const [doctors,services]=await Promise.all([query('doctors','id,full_name'),query('services','id,title')]);
- const rows=treatments.map(t=>`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(doctors.find(d=>d.id===t.doctor_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>${esc(t.description||'—')}</td>${profile.role==='doctor'?'':`<td>${money(t.gross_amount||0)}</td><td>${money(t.discount_amount||0)}</td>`}</tr>`).join('');
- const headers=profile.role==='doctor'?['تاریخ','پزشک','خدمت','شرح']:['تاریخ','پزشک','خدمت','شرح','مبلغ اولیه','تخفیف'];
+ const p=(cache.patients||[]).find(x=>x.id===id);if(!p){alert('اطلاعات بیمار در حافظه صفحه پیدا نشد. صفحه بیماران را تازه‌سازی کنید.');return;}
  const root=$('modalRoot');
- root.innerHTML=`<div class="modalback" id="patientFileBack"><div class="modal" style="width:min(850px,100%)"><div class="modalhead"><h3>پرونده الکترونیک · ${esc(p.full_name)}</h3><button class="close" id="patientFileClose">✕</button></div><div class="cards"><div class="stat"><small>شماره تماس</small><strong style="font-size:15px">${esc(p.phone||'—')}</strong></div><div class="stat"><small>کد ملی</small><strong style="font-size:15px">${esc(p.national_code||'—')}</strong></div></div><section class="panel"><div class="panelhead"><h3>سوابق پزشکی</h3></div><p>${esc(p.medical_history||'ثبت نشده')}</p></section><section class="panel"><div class="panelhead"><h3>یادداشت پرونده</h3></div><p>${esc(p.notes||'ثبت نشده')}</p></section><section class="panel"><div class="panelhead"><h3>تاریخچه مراجعات و خدمات</h3></div>${table(headers,rows)}</section><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="patientFileClose2">بستن</button></div></div></div>`;
- const close=()=>root.innerHTML='';$('patientFileClose').onclick=close;$('patientFileClose2').onclick=close;$('patientFileBack').onclick=e=>{if(e.target.id==='patientFileBack')close()};
+ const close=()=>root.innerHTML='';
+ root.innerHTML=`<div class="modalback" id="patientFileBack"><div class="modal" style="width:min(850px,100%)"><div class="modalhead"><h3>پرونده الکترونیک · ${esc(p.full_name)}</h3><button class="close" id="patientFileClose">✕</button></div><div class="cards"><div class="stat"><small>شماره تماس</small><strong style="font-size:15px">${esc(p.phone||'—')}</strong></div><div class="stat"><small>کد ملی</small><strong style="font-size:15px">${esc(p.national_code||'—')}</strong></div></div><section class="panel"><div class="panelhead"><h3>سوابق پزشکی</h3></div><p>${esc(p.medical_history||'ثبت نشده')}</p></section><section class="panel"><div class="panelhead"><h3>یادداشت پرونده</h3></div><p>${esc(p.notes||'ثبت نشده')}</p></section><section class="panel"><div class="panelhead"><h3>تاریخچه مراجعات و خدمات</h3></div><div id="patientTreatmentsContent" class="empty">در حال دریافت سوابق…</div></section><div id="patientFileError" class="msg error" style="display:none"></div><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="patientFileClose2">بستن</button></div></div></div>`;
+ $('patientFileClose').onclick=close;$('patientFileClose2').onclick=close;$('patientFileBack').onclick=e=>{if(e.target.id==='patientFileBack')close()};
+ try{
+  let treatments=[];
+  if(profile.role==='doctor'){
+   const r=await sb.rpc('get_my_treatments');if(r.error)throw r.error;treatments=(r.data||[]).filter(t=>t.patient_id===id);
+  }else treatments=await query('treatments','*',{order:'treatment_date'});
+  treatments=treatments.filter(t=>t.patient_id===id).sort((a,b)=>new Date(b.treatment_date)-new Date(a.treatment_date));
+  const [doctors,services]=await Promise.all([query('doctors','id,full_name'),query('services','id,title')]);
+  const rows=treatments.map(t=>`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(doctors.find(d=>d.id===t.doctor_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>${esc(t.description||'—')}</td>${profile.role==='doctor'?'':`<td>${money(t.gross_amount||0)}</td><td>${money(t.discount_amount||0)}</td>`}</tr>`).join('');
+  const headers=profile.role==='doctor'?['تاریخ','پزشک','خدمت','شرح']:['تاریخ','پزشک','خدمت','شرح','مبلغ اولیه','تخفیف'];
+  $('patientTreatmentsContent').outerHTML=table(headers,rows);
+ }catch(err){
+  const box=$('patientFileError');if(box){box.style.display='block';box.textContent='پرونده باز شد، اما دریافت سوابق درمانی با خطا روبه‌رو شد: '+friendlyError(err);}
+  const content=$('patientTreatmentsContent');if(content)content.textContent='سوابق درمانی بارگذاری نشد.';
+ }
 }
 window.openPatientFile=id=>openPatientFile(id);
 function patientModal(x=null){openModal(x?'ویرایش پرونده بیمار':'ثبت بیمار جدید',`<div class="formgrid">${field('full_name','نام و نام خانوادگی','text',{required:true,value:x?.full_name})}${field('phone','شماره تماس','tel',{value:x?.phone})}${field('national_code','کد ملی','text',{value:x?.national_code})}${field('gender','جنسیت','select',{value:x?.gender||'',options:[{value:'',label:'انتخاب نشده'},{value:'male',label:'مرد'},{value:'female',label:'زن'}]})}${field('medical_history','سوابق پزشکی','textarea',{value:x?.medical_history,wide:true})}${field('notes','یادداشت','textarea',{value:x?.notes,wide:true})}</div>`,async fd=>{const obj={full_name:fd.get('full_name').trim(),phone:fval(fd,'phone'),national_code:fval(fd,'national_code'),gender:fval(fd,'gender'),medical_history:fval(fd,'medical_history'),notes:fval(fd,'notes')};let r=x?await sb.from('patients').update(obj).eq('id',x.id):await sb.from('patients').insert({...obj,created_by:currentUser.id});if(r.error)throw r.error});}
