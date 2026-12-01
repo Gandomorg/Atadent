@@ -347,6 +347,7 @@ async function usersPage(){
  if(error)throw error;
  cache.profiles=ds||[];
  const users=cache.profiles;
+ const isSuperAdmin=(currentUser?.email||'').toLowerCase()==='meysam.adabi.1365@gmail.com';
  const managerCount=users.filter(x=>x.role==='manager'&&x.is_active).length;
  $('pageContent').innerHTML=head('مدیریت کاربران','فهرست همه ثبت‌نام‌کنندگان، وضعیت تأیید ایمیل و مدیریت نقش و دسترسی.')+
   '<div class="cards">'+
@@ -364,14 +365,14 @@ async function usersPage(){
    '<td>'+roleFa(x.requested_role)+'</td><td><span class="pill">'+roleFa(x.role)+'</span></td>'+
    '<td>'+(x.email_confirmed?'<span class="pill" style="background:#e6f2ef;color:#17645b">تأییدشده</span>':'<span class="pill" style="background:#fff3dc;color:#8a6424">تأییدنشده</span>')+'</td>'+
    '<td>'+(x.is_active?'فعال':'غیرفعال')+'</td>'+
-   '<td><button class="btn secondary small" data-user-edit="'+esc(x.user_id)+'">ویرایش</button></td></tr>').join(''));
+   '<td>'+(x.role==='manager'&&!isSuperAdmin?'<span class="muted">فقط مدیر کل</span>':'<button class="btn secondary small" data-user-edit="'+esc(x.user_id)+'">ویرایش</button>')+'</td></tr>').join(''));
   document.querySelectorAll('[data-user-edit]').forEach(b=>b.onclick=()=>changeUser(b.dataset.userEdit));
  };
  $('userSearch').addEventListener('input',draw);
  const changeUser=id=>{
   const x=users.find(p=>p.user_id===id);if(!x)return;
   openModal('ویرایش کاربر · '+esc(x.full_name||x.email),'<div class="notice">ایمیل: <span dir="ltr">'+esc(x.email)+'</span><br>وضعیت تأیید ایمیل: '+(x.email_confirmed?'تأییدشده':'تأییدنشده')+'</div><div class="formgrid">'+
-   field('role','نقش','select',{value:x.role,options:[{value:'manager',label:'مدیر کل'},{value:'doctor',label:'پزشک'},{value:'receptionist',label:'پذیرش'}]})+
+   field('role','نقش','select',{value:x.role,options:[...(isSuperAdmin?[{value:'manager',label:'مدیر کل'}]:[]),{value:'doctor',label:'پزشک'},{value:'receptionist',label:'پذیرش'}]})+
    field('is_active','وضعیت حساب','select',{value:String(x.is_active),options:[{value:'true',label:'فعال'},{value:'false',label:'غیرفعال'}]})+
    '</div><p class="muted" style="font-size:11px">اگر نقش کاربر را به پزشک تغییر می‌دهید، باید حساب او را در بخش پزشکان به پرونده پزشک متصل کنید. آخرین مدیر فعال قابل غیرفعال‌سازی یا تنزل نقش نیست.</p>',
    async fd=>{
