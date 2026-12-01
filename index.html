@@ -91,12 +91,12 @@ main{padding:24px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex
   <div class="field"><label>ایمیل</label><input id="email" type="email" autocomplete="username" placeholder="name@example.com"></div>
   <div class="field"><label>رمز عبور</label><input id="password" type="password" autocomplete="current-password" placeholder="حداقل ۶ کاراکتر"></div>
   <div id="confirmWrap" class="field hidden"><label>تکرار رمز عبور</label><input id="password2" type="password" placeholder="رمز را دوباره وارد کنید"></div>
-  <div id="signupRole" class="field hidden"><label>نقش در کلینیک</label><select id="requestedRole"><option value="receptionist">منشی</option><option value="doctor">پزشک</option></select></div>
+  <div id="signupRole" class="field hidden"><label>نقش در کلینیک</label><select id="requestedRole"><option value="receptionist">سوپروایزر</option><option value="doctor">پزشک</option></select></div>
   <button class="btn full" id="authAction">ورود</button>
   <div class="auth-switch"><button class="btn secondary" id="showSignup">ثبت‌نام</button><button class="btn ghost" id="showLogin">ورود</button></div>
   <button class="btn ghost full" id="forgotBtn">بازیابی رمز عبور</button>
   <div id="authMsg" class="msg"></div>
-  <p class="muted" style="font-size:10px;line-height:1.8;margin-top:18px">نقش خود را انتخاب کنید: منشی یا پزشک.</p>
+  <p class="muted" style="font-size:10px;line-height:1.8;margin-top:18px">نقش خود را انتخاب کنید: سوپروایزر یا پزشک.</p>
  </div>
 </section>
 
@@ -126,6 +126,8 @@ const navItems=[
  ['treatments','▤','درمان‌ها',['manager','receptionist','doctor']],
  ['invoices','▧','فاکتورها',['manager','receptionist']],
  ['payments','↙','دریافت‌ها',['manager','receptionist']],
+ ['installments','▦','اقساط',['manager','receptionist']],
+ ['appointments','◷','نوبت‌دهی',['manager','receptionist']],
  ['insurance','▣','بیمه‌ها',['manager','receptionist']],
  ['expenses','◈','هزینه‌ها',['manager']],
  ['ledger','◫','سهم پزشکان',['manager']],
@@ -202,7 +204,7 @@ async function enterApp(user){
  profile=data;$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('brandUserLabel').textContent=data.full_name+' · '+roleFa(data.role);renderNav();await go('dashboard');if(recoveryMode)requestPasswordRecovery()
 }
 function setNewPassword(){openModal('تعیین رمز عبور جدید',`<div class="formgrid">${field('new_password','رمز عبور جدید','password',{required:true,wide:true})}${field('new_password2','تکرار رمز عبور','password',{required:true,wide:true})}</div>`,async fd=>{const p=fd.get('new_password');if(p.length<6)throw Error('رمز عبور باید حداقل ۶ کاراکتر باشد.');if(p!==fd.get('new_password2'))throw Error('تکرار رمز عبور مطابقت ندارد.');const r=await sb.auth.updateUser({password:p});if(r.error)throw r.error;recoveryMode=false;recoveryModalShown=false;setMsg($('authMsg'),'رمز عبور با موفقیت تغییر کرد.','ok')},'ذخیره رمز جدید')}
-function roleFa(r){return ({manager:'مدیر',receptionist:'منشی',doctor:'پزشک'})[r]||r}
+function roleFa(r){return ({manager:'مدیر کل',receptionist:'سوپروایزر',doctor:'پزشک'})[r]||r}
 function renderNav(){
  const allowed=navItems.filter(x=>x[3].includes(profile.role));
  const html=allowed.map(x=>`<button class="navbtn ${currentPage===x[0]?'active':''}" data-page="${x[0]}"><span class="ico">${x[1]}</span>${x[2]}</button>`).join('');
@@ -249,6 +251,8 @@ async function go(page){
   else if(page==='treatments')await treatmentsPage();
   else if(page==='invoices')await invoicesPage();
   else if(page==='payments')await paymentsPage();
+  else if(page==='installments')await installmentsPage();
+  else if(page==='appointments')await appointmentsPage();
   else if(page==='insurance')await insurancePage();
   else if(page==='expenses')await expensesPage();
   else if(page==='ledger')await ledgerPage();
@@ -366,37 +370,37 @@ async function doctorTreatmentModal(patients,services,doctor){
 }
 async function treatmentModal(patients,doctors,services){
  const ins=await query('insurance_companies','id,name').catch(()=>[]);
- openModal('ثبت درمان و صدور فاکتور',`<div class="formgrid">${field('patient_id','بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))})}${field('doctor_id','پزشک','select',{required:true,options:doctors.map(x=>({value:x.id,label:x.full_name}))})}${field('service_id','خدمت','select',{required:true,options:services.map(x=>({value:x.id,label:x.title}))})}${field('treatment_date','تاریخ انجام درمان','jalali',{required:true,value:todayJalali()})}${field('gross_amount','مبلغ خدمت (تومان)','number',{required:true,min:1,step:1})}${field('discount_amount','تخفیف این خدمت (تومان)','number',{value:0,min:0,step:1})}${field('insurance_company_id','بیمه (اختیاری)','select',{options:[{value:'',label:'بدون بیمه'},...ins.map(x=>({value:x.id,label:x.name}))]})}${field('insurance_approved_amount','مبلغ مطالبه بیمه (تومان)','number',{value:0,min:0,step:1})}${field('description','شرح درمان','textarea',{wide:true})}</div><p class="muted" style="font-size:11px">در نسخه فعلی، برای هر درمان یک فاکتور ساخته می‌شود. تخفیف در همین خدمت درج می‌شود؛ تجمیع چند خدمت و تخصیص تخفیف فاکتور در مرحله تکمیلی افزوده خواهد شد.</p>`,async fd=>{
- const gross=Number(fd.get('gross_amount')),discount=Number(fd.get('discount_amount')||0),insurer=fval(fd,'insurance_company_id'),claim=Number(fd.get('insurance_approved_amount')||0);
- if(discount>gross)throw Error('تخفیف نمی‌تواند از مبلغ خدمت بیشتر باشد.');
- if(claim>0&&!insurer)throw Error('برای ثبت مبلغ مطالبه، شرکت بیمه را انتخاب کنید.');
- if(claim>gross-discount)throw Error('مبلغ مطالبه بیمه از مبلغ خالص بیشتر است.');
- const net=gross-discount;let invId=null,trId=null;
- try{
-  let inv=null;
-  for(let i=0;i<3;i++){
-   const last=await sb.from('invoices').select('invoice_number').not('invoice_number','is',null).order('invoice_number',{ascending:false}).limit(1);if(last.error)throw last.error;
-   const num=(Number(last.data?.[0]?.invoice_number)||1000)+1;
-   inv=await sb.from('invoices').insert({invoice_number:num,patient_id:fd.get('patient_id'),total_amount:net,discount_amount:discount,status:'open',description:'فاکتور درمان'}).select('id').single();
-   if(!inv.error||inv.error.code!=='23505')break;
-  }
-  if(inv.error)throw inv.error;invId=inv.data.id;
-  const tr=await sb.from('treatments').insert({patient_id:fd.get('patient_id'),doctor_id:fd.get('doctor_id'),service_id:fd.get('service_id'),invoice_id:invId,description:fval(fd,'description'),treatment_date:new Date(jalaliToGregorian(fd.get('treatment_date'))+'T12:00:00').toISOString(),gross_amount:gross,discount_amount:discount,insurance_company_id:insurer,insurance_coverage_type:insurer?'manual':null,insurance_coverage_value:claim,insurance_approved_amount:claim,status:'completed',created_by:currentUser.id}).select('id').single();if(tr.error)throw tr.error;trId=tr.data.id;
-  if(insurer&&claim>0){const c=await sb.from('insurance_claims').insert({treatment_id:trId,insurance_company_id:insurer,requested_amount:claim,approved_amount:claim,status:'pending',description:'مطالبه بیمه'});if(c.error)throw c.error}
-  const ass=await sb.from('patient_doctors').select('id').eq('patient_id',fd.get('patient_id')).eq('doctor_id',fd.get('doctor_id')).eq('is_active',true).maybeSingle();if(!ass.data){const a=await sb.from('patient_doctors').insert({patient_id:fd.get('patient_id'),doctor_id:fd.get('doctor_id'),assigned_by:currentUser.id});if(a.error)throw a.error}
- }catch(err){
-  try{if(trId){await sb.from('insurance_claims').delete().eq('treatment_id',trId);await sb.from('treatments').delete().eq('id',trId)}if(invId)await sb.from('invoices').delete().eq('id',invId)}catch(_){}
-  throw err;
- }
+ const rowHtml=i=>`<div class="treatment-line panel" data-line style="padding:12px;margin:10px 0"><div class="panelhead"><b>خدمت ${faNum(i+1)}</b><button type="button" class="btn ghost small" data-remove>حذف</button></div><div class="formgrid">
+ <div class="field"><label>خدمت</label><select name="service_id" required>${services.filter(x=>x.is_active!==false).map(x=>`<option value="${x.id}" data-price="${Number(x.default_price||0)}">${esc(x.title)}</option>`).join('')}</select></div>
+ <div class="field"><label>پزشک انجام‌دهنده</label><select name="doctor_id" required>${doctors.map(x=>`<option value="${x.id}">${esc(x.full_name)}</option>`).join('')}</select></div>
+ <div class="field"><label>مبلغ واقعی خدمت</label><input name="gross" type="number" min="1" step="1" required></div>
+ <div class="field"><label>درصد تخفیف همین خدمت</label><input name="percent" type="number" min="0" max="100" step="0.01" value="0"></div>
+ <div class="field"><label>مبلغ تخفیف</label><input name="discount" readonly value="0"></div><div class="field"><label>قیمت نهایی</label><input name="net" readonly value="0"></div>
+ <div class="field"><label>بیمه</label><select name="insurer"><option value="">بدون بیمه</option>${ins.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div>
+ <div class="field"><label>مبلغ مطالبه بیمه</label><input name="claim" type="number" min="0" step="1" value="0"></div>
+ <div class="field wide"><label>شرح خدمت</label><textarea name="description"></textarea></div></div></div>`;
+ const body=`<div class="formgrid">${field('patient_id','بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))})}${field('treatment_date','تاریخ مراجعه','jalali',{required:true,value:todayJalali()})}</div><section class="panel" style="padding:12px;margin-top:12px"><div class="panelhead"><h3>خدمات این فاکتور</h3><button type="button" class="btn secondary small" id="addLine">＋ افزودن خدمت</button></div><div id="lines">${rowHtml(0)}</div><div class="cards"><div class="stat"><small>جمع اولیه</small><strong id="sumGross">۰</strong></div><div class="stat"><small>جمع تخفیف</small><strong id="sumDiscount">۰</strong></div><div class="stat"><small>مجموع نهایی</small><strong id="sumNet">۰</strong></div></div></section><p class="muted">هر خدمت ردیف مستقل دارد؛ تخفیف درصدی فقط روی همان خدمت اعمال می‌شود. تمام ردیف‌ها شماره فاکتور مشترک خواهند داشت.</p>`;
+ openModal('ثبت مراجعه و فاکتور چندخدمتی',body,async fd=>{
+  const patientId=fd.get('patient_id'),lines=[...document.querySelectorAll('#lines [data-line]')].map(el=>{
+   const v=n=>el.querySelector('[name="'+n+'"]').value,g=Number(v('gross')||0),p=Number(v('percent')||0),d=Math.round(g*p/100),c=Number(v('claim')||0),ins=v('insurer')||null;
+   return {service_id:v('service_id'),doctor_id:v('doctor_id'),gross:g,percent:p,discount:d,net:g-d,claim:c,insurer:ins,description:v('description')||null};
+  });
+  if(!lines.length||lines.some(x=>!x.service_id||!x.doctor_id||x.gross<=0))throw Error('برای هر خدمت، پزشک و مبلغ معتبر وارد کنید.');
+  if(lines.some(x=>x.percent<0||x.percent>100||x.claim>x.net||(x.claim>0&&!x.insurer)))throw Error('درصد تخفیف یا مبلغ مطالبه بیمه معتبر نیست.');
+  const total=lines.reduce((a,x)=>a+x.net,0),discountTotal=lines.reduce((a,x)=>a+x.discount,0);let invoiceId=null,tid=[],cid=[];
+  try{
+   const inv=await sb.from('invoices').insert({patient_id:patientId,total_amount:total,discount_amount:discountTotal,status:'open',description:'فاکتور چندخدمتی'}).select('id').single();if(inv.error)throw inv.error;invoiceId=inv.data.id;
+   const tr=await sb.from('treatments').insert(lines.map(x=>({patient_id:patientId,doctor_id:x.doctor_id,service_id:x.service_id,invoice_id:invoiceId,description:x.description,treatment_date:new Date(jalaliToGregorian(fd.get('treatment_date'))+'T12:00:00').toISOString(),gross_amount:x.gross,discount_amount:x.discount,discount_percent:x.percent,insurance_company_id:x.insurer,insurance_coverage_type:x.insurer?'manual':null,insurance_coverage_value:x.claim,insurance_approved_amount:x.claim,status:'completed',created_by:currentUser.id}))).select('id');if(tr.error)throw tr.error;tid=tr.data.map(x=>x.id);
+   for(let i=0;i<lines.length;i++)if(lines[i].insurer&&lines[i].claim>0){const c=await sb.from('insurance_claims').insert({treatment_id:tid[i],insurance_company_id:lines[i].insurer,requested_amount:lines[i].claim,approved_amount:lines[i].claim,status:'pending',description:'مطالبه بیمه'}).select('id').single();if(c.error)throw c.error;cid.push(c.data.id)}
+   for(const doctorId of [...new Set(lines.map(x=>x.doctor_id))]){const a=await sb.from('patient_doctors').select('id').eq('patient_id',patientId).eq('doctor_id',doctorId).eq('is_active',true).maybeSingle();if(!a.data){const z=await sb.from('patient_doctors').insert({patient_id:patientId,doctor_id:doctorId,assigned_by:currentUser.id});if(z.error)throw z.error}}
+  }catch(e){if(cid.length)await sb.from('insurance_claims').delete().in('id',cid);if(tid.length)await sb.from('treatments').delete().in('id',tid);if(invoiceId)await sb.from('invoices').delete().eq('id',invoiceId);throw e}
  });
- const serviceSelect=$('modalForm')?.querySelector('[name="service_id"]');
- const priceInput=$('modalForm')?.querySelector('[name="gross_amount"]');
- if(serviceSelect&&priceInput){
-  const applyServicePrice=()=>{const selected=services.find(x=>x.id===serviceSelect.value);if(selected)priceInput.value=Number(selected.default_price||0)};
-  serviceSelect.addEventListener('change',applyServicePrice);
-  applyServicePrice();
- }
+ const root=$('lines');let n=1;
+ const calc=()=>{let g=0,d=0;root.querySelectorAll('[data-line]').forEach(el=>{const a=Number(el.querySelector('[name=gross]').value||0),p=Number(el.querySelector('[name=percent]').value||0),b=Math.round(a*p/100);el.querySelector('[name=discount]').value=b;el.querySelector('[name=net]').value=a-b;g+=a;d+=b});$('sumGross').textContent=money(g);$('sumDiscount').textContent=money(d);$('sumNet').textContent=money(g-d)};
+ const bind=el=>{const svc=el.querySelector('[name=service_id]'),gross=el.querySelector('[name=gross]');svc.onchange=()=>{gross.value=svc.selectedOptions[0]?.dataset.price||0;calc()};gross.oninput=calc;el.querySelector('[name=percent]').oninput=calc;el.querySelector('[data-remove]').onclick=()=>{if(root.querySelectorAll('[data-line]').length>1){el.remove();calc()}};svc.dispatchEvent(new Event('change'))};
+ bind(root.firstElementChild);$('addLine').onclick=()=>{const w=document.createElement('div');w.innerHTML=rowHtml(n++);root.appendChild(w.firstElementChild);bind(root.lastElementChild)};
 }
+
 async function invoicesPage(){
  const [inv,pat,balances]=await Promise.all([query('invoices','*',{order:'created_at'}),query('patients','id,full_name'),query('patient_invoice_balances','*',{order:'created_at'})]);
  const rows=inv.map(x=>{
@@ -409,6 +413,27 @@ async function invoicesPage(){
  panel('فهرست فاکتورها',table(['شماره','بیمار','مبلغ نهایی','تخفیف','مانده بیمار','مانده بیمه','وضعیت','تاریخ'],rows));
 }
 function statusFa(s){return ({open:'باز',partial:'پرداخت ناقص',paid:'تسویه‌شده',pending:'در انتظار',approved:'تأییدشده',rejected:'ردشده'})[s]||esc(s)||'—'}
+async function installmentsPage(){
+ const [xs,ins,patients,links]=await Promise.all([query('invoice_installments','*',{order:'due_date'}),query('invoices','id,invoice_number,patient_id'),query('patients','id,full_name'),query('installment_payment_links','*')]);
+ const rows=xs.map(x=>{const paid=links.filter(l=>l.installment_id===x.id).reduce((a,l)=>a+Number(l.amount),0),inv=ins.find(i=>i.id===x.invoice_id);return `<tr><td>${esc(patients.find(p=>p.id===inv?.patient_id)?.full_name||'—')}</td><td>${faNum(inv?.invoice_number||0)}</td><td>${dateFa(x.due_date)}</td><td>${money(x.amount)}</td><td>${money(paid)}</td><td>${money(Math.max(0,Number(x.amount)-paid))}</td></tr>`}).join('');
+ $('pageContent').innerHTML=head('اقساط و سررسیدها','برنامه اقساط هر فاکتور و مانده پرداخت‌ها.',`<button class="btn" id="addInstallment">＋ تعریف قسط</button>`)+panel('فهرست اقساط',table(['بیمار','فاکتور','سررسید','مبلغ','وصول‌شده','مانده'],rows));$('addInstallment').onclick=()=>installmentModal();
+}
+async function installmentModal(){
+ const [inv,pat,old,links]=await Promise.all([query('invoices','id,invoice_number,patient_id,total_amount,status'),query('patients','id,full_name'),query('invoice_installments','*'),query('installment_payment_links','*')]);
+ openModal('تعریف قسط',`<div class="formgrid">${field('invoice_id','فاکتور','select',{required:true,options:inv.filter(x=>x.status!=='cancelled').map(x=>({value:x.id,label:'فاکتور '+x.invoice_number+' · '+(pat.find(p=>p.id===x.patient_id)?.full_name||'')}))})}${field('due_date','تاریخ سررسید','jalali',{required:true,value:todayJalali()})}${field('amount','مبلغ قسط','number',{required:true,min:1,step:1})}${field('description','توضیحات')}</div>`,async fd=>{const x=inv.find(i=>i.id===fd.get('invoice_id')),a=Number(fd.get('amount')),scheduled=old.filter(i=>i.invoice_id===x.id).reduce((v,i)=>v+Number(i.amount),0),paid=links.filter(l=>old.some(i=>i.id===l.installment_id&&i.invoice_id===x.id)).reduce((v,l)=>v+Number(l.amount),0);if(scheduled+a>Number(x.total_amount)-paid)throw Error('مجموع اقساط از مانده فاکتور بیشتر است.');const r=await sb.from('invoice_installments').insert({invoice_id:x.id,due_date:jalaliToGregorian(fd.get('due_date')),amount:a,description:fval(fd,'description'),created_by:currentUser.id});if(r.error)throw r.error});
+}
+async function appointmentsPage(){
+ const [xs,patients,doctors]=await Promise.all([query('appointments','*',{order:'appointment_at'}),query('patients','id,full_name,phone'),query('doctors','id,full_name')]),now=Date.now(),due=xs.filter(x=>x.reminder_at&&!x.reminder_done_at&&new Date(x.reminder_at).getTime()<=now&&!['cancelled','completed'].includes(x.status));
+ const rows=xs.map(x=>`<tr><td>${esc(patients.find(p=>p.id===x.patient_id)?.full_name||'—')}</td><td>${esc(doctors.find(d=>d.id===x.doctor_id)?.full_name||'—')}</td><td>${dateFa(x.appointment_at)} ${new Date(x.appointment_at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(appointmentStatusFa(x.status))}</td><td>${dateFa(x.reminder_at)}</td><td><button class="btn ghost small" onclick="markAppointmentReminder('${x.id}')">${x.reminder_done_at?'پیگیری شد':'ثبت تماس'}</button></td></tr>`).join('');
+ const dueRows=due.map(x=>`<tr><td>${esc(patients.find(p=>p.id===x.patient_id)?.full_name||'')}</td><td>${esc(patients.find(p=>p.id===x.patient_id)?.phone||'')}</td><td>${dateFa(x.appointment_at)}</td><td><button class="btn small" onclick="markAppointmentReminder('${x.id}')">تماس گرفتم</button></td></tr>`).join('');
+ $('pageContent').innerHTML=head('نوبت‌دهی','ثبت نوبت و یادآوری تماس بیمار پیش از مراجعه.',`<button class="btn" id="addAppointment">＋ نوبت جدید</button>`)+panel('تماس‌های پیگیری سررسیده',due.length?table(['بیمار','تلفن','تاریخ نوبت','اقدام'],dueRows):'<div class="empty">تماس پیگیری سررسیدشده‌ای ندارید.</div>')+panel('نوبت‌ها',table(['بیمار','پزشک','زمان','وضعیت','یادآوری تماس','پیگیری'],rows));
+ $('addAppointment').onclick=()=>appointmentModal(patients,doctors);window.markAppointmentReminder=async id=>{const r=await sb.from('appointments').update({reminder_done_at:new Date().toISOString()}).eq('id',id);if(r.error)throw r.error;await go('appointments')};
+}
+function appointmentStatusFa(s){return ({scheduled:'رزرو',confirmed:'تأییدشده',completed:'انجام‌شده',cancelled:'لغوشده',no_show:'عدم مراجعه'})[s]||s}
+function appointmentModal(patients,doctors){
+ openModal('ثبت نوبت',`<div class="formgrid">${field('patient_id','بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))})}${field('doctor_id','پزشک','select',{required:true,options:doctors.map(x=>({value:x.id,label:x.full_name}))})}${field('appointment_date','تاریخ نوبت','jalali',{required:true,value:todayJalali()})}${field('appointment_time','ساعت','text',{required:true,placeholder:'۱۴:۳۰'})}${field('duration_minutes','مدت (دقیقه)','number',{value:30,min:5,step:5})}${field('reminder_days','چند روز قبل برای تماس یادآوری شود؟','number',{value:2,min:0,step:1})}${field('notes','توضیحات','textarea',{wide:true})}</div>`,async fd=>{const m=String(fd.get('appointment_time')).match(/^([0-2]?[0-9]):([0-5][0-9])$/);if(!m||Number(m[1])>23)throw Error('ساعت را مانند ۱۴:۳۰ وارد کنید.');const date=jalaliToGregorian(fd.get('appointment_date')),at=new Date(date+'T'+m[1].padStart(2,'0')+':'+m[2]+':00').toISOString(),days=Number(fd.get('reminder_days')||0),reminder=new Date(new Date(at).getTime()-days*86400000).toISOString(),r=await sb.from('appointments').insert({patient_id:fd.get('patient_id'),doctor_id:fd.get('doctor_id'),appointment_at:at,duration_minutes:Number(fd.get('duration_minutes')||30),notes:fval(fd,'notes'),reminder_at:reminder,created_by:currentUser.id});if(r.error)throw r.error});
+}
+
 async function paymentsPage(){
  const [payments,patients,ins]=await Promise.all([query('payments','*',{order:'received_at'}),query('patients','id,full_name'),query('insurance_companies','id,name')]);
  const rows=payments.map(p=>`<tr><td>${dateFa(p.received_at)}</td><td>${p.payer_type==='patient'?'بیمار':'بیمه'}</td><td>${esc((p.payer_type==='patient'?patients.find(x=>x.id===p.patient_id)?.full_name:ins.find(x=>x.id===p.insurance_company_id)?.name)||'—')}</td><td>${money(p.amount)}</td><td>${methodFa(p.payment_method)}</td><td>${esc(p.description||'—')}</td></tr>`).join('');
