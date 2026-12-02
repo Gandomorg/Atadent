@@ -437,13 +437,13 @@ async function treatmentModal(patients,doctors,services){
   });
   if(!lines.length||lines.some(x=>!x.service_id||!x.doctor_id||x.gross<=0))throw Error('برای هر خدمت، پزشک و مبلغ معتبر وارد کنید.');
   if(lines.some(x=>x.percent<0||x.percent>100||x.claim>x.net||(x.claim>0&&!x.insurer)))throw Error('درصد تخفیف یا مبلغ مطالبه بیمه معتبر نیست.');
-  const total=lines.reduce((a,x)=>a+x.net,0),discountTotal=lines.reduce((a,x)=>a+x.discount,0);let invoiceId=null,tid=[],cid=[];
+  const total=lines.reduce((a,x)=>a+x.net,0),discountTotal=lines.reduce((a,x)=>a+x.discount,0);let invoiceId=null,tid=[];
   try{
    const inv=await sb.from('invoices').insert({patient_id:patientId,total_amount:total,discount_amount:discountTotal,status:'open',description:'فاکتور چندخدمتی'}).select('id').single();if(inv.error)throw inv.error;invoiceId=inv.data.id;
    const tr=await sb.from('treatments').insert(lines.map(x=>({patient_id:patientId,doctor_id:x.doctor_id,service_id:x.service_id,invoice_id:invoiceId,description:x.description,treatment_date:new Date(jalaliToGregorian(fd.get('treatment_date'))+'T12:00:00').toISOString(),gross_amount:x.gross,discount_amount:x.discount,discount_percent:x.percent,insurance_company_id:x.insurer,insurance_coverage_type:x.insurer?'manual':null,insurance_coverage_value:x.claim,insurance_approved_amount:x.claim,status:'completed',doctor_share_percent:Number(doctors.find(d=>d.id===x.doctor_id)?.share_percent||0),created_by:currentUser.id}))).select('id');if(tr.error)throw tr.error;tid=tr.data.map(x=>x.id);
-   for(let i=0;i<lines.length;i++)if(lines[i].insurer&&lines[i].claim>0){const c=await sb.from('insurance_claims').insert({treatment_id:tid[i],insurance_company_id:lines[i].insurer,requested_amount:lines[i].claim,approved_amount:lines[i].claim,status:'pending',description:'مطالبه بیمه'}).select('id').single();if(c.error)throw c.error;cid.push(c.data.id)}
+   
    for(const doctorId of [...new Set(lines.map(x=>x.doctor_id))]){const a=await sb.from('patient_doctors').select('id').eq('patient_id',patientId).eq('doctor_id',doctorId).eq('is_active',true).maybeSingle();if(!a.data){const z=await sb.from('patient_doctors').insert({patient_id:patientId,doctor_id:doctorId,assigned_by:currentUser.id});if(z.error)throw z.error}}
-  }catch(e){if(cid.length)await sb.from('insurance_claims').delete().in('id',cid);if(tid.length)await sb.from('treatments').delete().in('id',tid);if(invoiceId)await sb.from('invoices').delete().eq('id',invoiceId);throw e}
+  }catch(e){if(tid.length)await sb.from('treatments').delete().in('id',tid);if(invoiceId)await sb.from('invoices').delete().eq('id',invoiceId);throw e}
  });
  const root=$('lines');let n=1;
  const calc=()=>{let g=0,d=0;root.querySelectorAll('[data-line]').forEach(el=>{const a=Number(el.querySelector('[name=gross]').value||0),p=Number(el.querySelector('[name=percent]').value||0),b=Math.round(a*p/100);el.querySelector('[name=discount]').value=b;el.querySelector('[name=net]').value=a-b;g+=a;d+=b});$('sumGross').textContent=money(g);$('sumDiscount').textContent=money(d);$('sumNet').textContent=money(g-d)};
