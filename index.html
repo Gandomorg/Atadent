@@ -552,7 +552,7 @@ async function expensesPage(){
 }
 async function ledgerPage(){
  const isManager=profile.role==='manager';
- const rows=await query('doctor_ledger','*',{order:'created_at'});
+ const rows=isManager?await query('doctor_ledger','*',{order:'created_at'}):((await sb.rpc('get_my_doctor_ledger')).data||[]);
  const [allocations,payments]=isManager?await Promise.all([query('payment_allocations','id,payment_id'),query('payments','id,payer_type')]):[[],[]];
  const docs=isManager?await query('doctors','id,full_name,share_percent'):[];
  const treatments=isManager?await query('treatments','id,doctor_id,doctor_share_total_amount,gross_amount,discount_amount,doctor_share_percent'):[];cache.ledger=rows;
