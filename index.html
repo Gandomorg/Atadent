@@ -269,9 +269,9 @@ function dashChart(title,series){const ms=dashMonths(),mx=Math.max(1,...series.f
 async function dashboard(){
  const ms=dashMonths(),keys=new Set(ms.map(m=>m.key));
  if(profile.role==='doctor'){
-  const results=await Promise.all([sb.rpc('get_my_treatments'),query('doctor_ledger','doctor_amount,created_at',{order:'created_at'}),query('insurance_claims','id,treatment_id,requested_amount,approved_amount,status,created_at,insurance_company_name'),sb.rpc('get_my_insurance_receipts')]);
+  const results=await Promise.all([sb.rpc('get_my_treatments'),sb.rpc('get_my_doctor_ledger'),query('insurance_claims','id,treatment_id,requested_amount,approved_amount,status,created_at,insurance_company_name'),sb.rpc('get_my_insurance_receipts')]);
   if(results[0].error)throw results[0].error;if(results[3].error)throw results[3].error;
-  const ts=results[0].data||[],ledger=results[1],claims=results[2],alloc=results[3].data||[],ids=new Set(ts.map(t=>t.id)),inc={};ms.forEach(m=>inc[m.key]=0);
+  const ts=results[0].data||[],ledger=results[1].data||[],claims=results[2],alloc=results[3].data||[],ids=new Set(ts.map(t=>t.id)),inc={};ms.forEach(m=>inc[m.key]=0);
   ledger.forEach(x=>{const k=dashMonthKey(x.created_at);if(keys.has(k))inc[k]+=Number(x.doctor_amount||0)});
   const paid={};alloc.forEach(a=>{if(ids.has(a.treatment_id))paid[a.treatment_id]=(paid[a.treatment_id]||0)+Number(a.amount||0)});
   const open=claims.map(x=>Object.assign({},x,{remaining:Math.max(0,Number(x.requested_amount||0)-(paid[x.treatment_id]||0))})).filter(x=>x.remaining>0);
@@ -285,9 +285,9 @@ async function dashboard(){
    '<div class="notice">هزینه‌های شخصی پزشک در ساختار فعلی سامانه ثبت نمی‌شود؛ بنابراین عدد هزینه نمایش داده نمی‌شود. درآمد و مطالبات فقط مربوط به درمان‌های خودتان است.</div>';
   return;
  }
- const results=await Promise.all([query('patients','id'),query('doctors','id'),query('treatments','id'),query('invoices','id,total_amount,status'),query('payments','amount,payer_type,received_at'),profile.role==='manager'?query('clinic_expenses','amount,expense_date'):Promise.resolve([]),query('insurance_claims','id,treatment_id,requested_amount,approved_amount,status,created_at,insurance_company_name'),sb.from('payments').select('payer_type,allocations').eq('payer_type','insurance').eq('transaction_type','receipt')]);
+ const results=await Promise.all([query('patients','id'),query('doctors','id'),query('treatments','id'),query('invoices','id,total_amount,status'),sb.from('payments').select('amount,payer_type,received_at').eq('transaction_type','receipt'),profile.role==='manager'?query('clinic_expenses','amount,expense_date'):Promise.resolve([]),query('insurance_claims','id,treatment_id,requested_amount,approved_amount,status,created_at,insurance_company_name'),sb.from('payments').select('payer_type,allocations').eq('payer_type','insurance').eq('transaction_type','receipt')]);
  if(results[7].error)throw results[7].error;
- const p=results[0],d=results[1],t=results[2],inv=results[3],py=results[4],ex=results[5],claims=results[6],alloc=(results[7].data||[]).flatMap(x=>(x.allocations||[]).map(a=>({treatment_id:a.treatment_id,amount:a.amount})));
+ const p=results[0],d=results[1],t=results[2],inv=results[3],py=results[4].data||[],ex=results[5],claims=results[6],alloc=(results[7].data||[]).flatMap(x=>(x.allocations||[]).map(a=>({treatment_id:a.treatment_id,amount:a.amount})));
  const totalIn=py.reduce((s,x)=>s+Number(x.amount||0),0),totalEx=ex.reduce((s,x)=>s+Number(x.amount||0),0),inc={},cost={};ms.forEach(m=>{inc[m.key]=0;cost[m.key]=0});
  py.forEach(x=>{const k=dashMonthKey(x.received_at);if(keys.has(k))inc[k]+=Number(x.amount||0)});ex.forEach(x=>{const k=dashMonthKey(x.expense_date);if(keys.has(k))cost[k]+=Number(x.amount||0)});
  const paid={};alloc.forEach(a=>{paid[a.treatment_id]=(paid[a.treatment_id]||0)+Number(a.amount||0)});
