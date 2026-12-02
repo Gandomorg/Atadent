@@ -73,6 +73,9 @@ main{padding:24px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex
  .sidebar .navbtn{flex:0 0 auto;min-height:42px;width:100%}
  .sidebar .sidefoot{flex:0 0 auto}
 }
+
+/* Shared Persian calendar picker for every date field */
+.jalali-input-wrap{display:flex;gap:7px;align-items:center}.jalali-input-wrap input{flex:1;min-width:0;background:#fff!important;cursor:pointer}.jalali-picker-btn{flex:0 0 44px;height:43px;padding:6px;font-size:20px}.jalali-picker-back{position:fixed;inset:0;z-index:80;background:#10211f70;display:grid;place-items:center;padding:14px}.jalali-picker{width:min(360px,100%);background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 18px 55px #0003;direction:rtl}.jalali-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.jalali-picker-title{font-weight:800;font-size:15px;text-align:center;flex:1}.jalali-picker-nav{border:0;background:#eef4f1;color:var(--green);border-radius:9px;width:36px;height:36px;font-size:19px}.jalali-picker-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.jalali-picker-week{font-size:11px;color:var(--muted);padding:7px 0}.jalali-picker-day{border:0;background:#f6f8f7;border-radius:9px;min-height:39px;color:var(--ink);font:inherit;font-size:13px}.jalali-picker-day:hover{background:var(--green2);color:var(--green)}.jalali-picker-day.today{outline:1px solid #8bb9ad}.jalali-picker-day.selected{background:var(--green);color:white;font-weight:800}.jalali-picker-foot{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="application-name" content="آتادنت">
@@ -110,7 +113,7 @@ main{padding:24px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex
  </div>
  <nav class="mobile-nav" id="mobileNav"></nav>
 </section>
-<div id="modalRoot"></div>
+<div id="modalRoot"></div><div id="jalaliPickerRoot" class="hidden"></div>
 <script>
 const SUPABASE_URL = "https://aznxayaabfbfvqgvotbn.supabase.co";
 const SUPABASE_KEY = "sb_publishable_5MBoGZEGJLHk5KGAZB7uog_BV4cANtN";
@@ -238,7 +241,31 @@ function openModal(title,body,onSave,label='ذخیره'){
  const close=()=> $('modalRoot').innerHTML='';$('modalClose').onclick=close;$('cancelModal').onclick=close;$('modalBack').onclick=e=>{if(e.target.id==='modalBack')close()};
  $('modalForm').onsubmit=async e=>{e.preventDefault();const btn=$('saveModal');btn.disabled=true;btn.textContent='…';try{await onSave(new FormData(e.target));close();await go(currentPage)}catch(err){$('modalMsg').textContent=friendlyError(err);$('modalMsg').className='msg error';btn.disabled=false;btn.textContent=label}}
 }
-function field(name,label,type='text',opts={}){let req=opts.required?'required':'';let val=opts.value??'';if(type==='jalali')return `<div class="field ${opts.wide?'wide':''}"><label>${label} (شمسی)</label><input name="${name}" type="text" inputmode="numeric" autocomplete="off" placeholder="۱۴۰۵/۰۸/۰۸" value="${esc(val||todayJalali())}" ${req}></div>`;if(type==='select')return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><select name="${name}" ${req}>${(opts.options||[]).map(o=>`<option value="${esc(o.value)}" ${String(o.value)===String(val)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;if(type==='textarea')return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><textarea name="${name}" ${req}>${esc(val)}</textarea></div>`;return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><input name="${name}" type="${type}" value="${esc(val)}" ${req} ${opts.step?'step="'+opts.step+'"':''} ${opts.min!==undefined?'min="'+opts.min+'"':''} placeholder="${esc(opts.placeholder||'')}"></div>`}
+let activeJalaliInput=null,activeJalaliYear=0,activeJalaliMonth=0;
+function normalizeJalaliDigits(v){return String(v||'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c))}
+function parseJalaliDate(v){const m=normalizeJalaliDigits(v).match(/^(\\d{3,4})[/\\-](\\d{1,2})[/\\-](\\d{1,2})$/);if(!m)return null;return {year:Number(m[1]),month:Number(m[2]),day:Number(m[3])}}
+function renderJalaliPicker(){
+ const root=$('jalaliPickerRoot'),months=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'],week=['ش','ی','د','س','چ','پ','ج'];
+ let html='<div class="jalali-picker-back" data-jp-close><div class="jalali-picker" role="dialog" aria-modal="true" aria-label="تقویم شمسی"><div class="jalali-picker-head"><button type="button" class="jalali-picker-nav" data-jp-prev aria-label="ماه قبل">‹</button><div class="jalali-picker-title">'+months[activeJalaliMonth-1]+' '+faNum(activeJalaliYear)+'</div><button type="button" class="jalali-picker-nav" data-jp-next aria-label="ماه بعد">›</button></div><div class="jalali-picker-grid">';
+ html+=week.map(x=>'<div class="jalali-picker-week">'+x+'</div>').join('');
+ const first=new Date(jalaliToGregorian(activeJalaliYear+'/'+String(activeJalaliMonth).padStart(2,'0')+'/01')+'T12:00:00Z');
+ const offset=(first.getUTCDay()+1)%7;
+ for(let i=0;i<offset;i++)html+='<span></span>';
+ const today=parseJalaliDate(todayJalali()),selected=parseJalaliDate(activeJalaliInput?.value);
+ for(let day=1;day<=31;day++){
+  let iso;try{iso=jalaliToGregorian(activeJalaliYear+'/'+activeJalaliMonth+'/'+day)}catch(_){break}
+  const isToday=today&&today.year===activeJalaliYear&&today.month===activeJalaliMonth&&today.day===day;
+  const isSelected=selected&&selected.year===activeJalaliYear&&selected.month===activeJalaliMonth&&selected.day===day;
+  html+='<button type="button" class="jalali-picker-day'+(isToday?' today':'')+(isSelected?' selected':'')+'" data-jp-day="'+day+'">'+faNum(day)+'</button>';
+ }
+ html+='</div><div class="jalali-picker-foot"><button type="button" class="btn ghost small" data-jp-today>امروز</button><button type="button" class="btn secondary small" data-jp-close>بستن</button></div></div></div>';
+ root.innerHTML=html;root.classList.remove('hidden');
+}
+function openJalaliPicker(input){
+ activeJalaliInput=input;const p=parseJalaliDate(input.value)||parseJalaliDate(todayJalali());activeJalaliYear=p.year;activeJalaliMonth=p.month;renderJalaliPicker();
+}
+function shiftJalaliPicker(delta){activeJalaliMonth+=delta;if(activeJalaliMonth<1){activeJalaliMonth=12;activeJalaliYear--}else if(activeJalaliMonth>12){activeJalaliMonth=1;activeJalaliYear++}renderJalaliPicker()}
+function field(name,label,type='text',opts={}){let req=opts.required?'required':'';let val=opts.value??'';if(type==='jalali')return `<div class="field jalali-field ${opts.wide?'wide':''}"><label>${label} (شمسی)</label><div class="jalali-input-wrap"><input name="${name}" type="text" inputmode="none" autocomplete="off" placeholder="انتخاب تاریخ" value="${esc(val||todayJalali())}" readonly ${req}><button type="button" class="btn secondary jalali-picker-btn" aria-label="باز کردن تقویم شمسی" title="انتخاب از تقویم">▦</button></div></div>`;if(type==='select')return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><select name="${name}" ${req}>${(opts.options||[]).map(o=>`<option value="${esc(o.value)}" ${String(o.value)===String(val)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;if(type==='textarea')return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><textarea name="${name}" ${req}>${esc(val)}</textarea></div>`;return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><input name="${name}" type="${type}" value="${esc(val)}" ${req} ${opts.step?'step="'+opts.step+'"':''} ${opts.min!==undefined?'min="'+opts.min+'"':''} placeholder="${esc(opts.placeholder||'')}"></div>`}
 function fval(fd,k){const v=fd.get(k);return v===''?null:v}
 async function go(page){
  const allowed=navItems.some(x=>x[0]===page&&x[3].includes(profile?.role));if(!allowed)page=profile?.role==='doctor'?'patients':'dashboard';
@@ -656,6 +683,17 @@ document.addEventListener('click',e=>{
   alert('خطا در ادامه باز کردن پرونده: '+String(err?.message||err));
  });
 },true);
+document.addEventListener('click',e=>{
+ const trigger=e.target.closest('.jalali-picker-btn');
+ if(trigger){const input=trigger.parentElement.querySelector('input[name]');if(input)openJalaliPicker(input);return}
+ const root=$('jalaliPickerRoot');if(!root||root.classList.contains('hidden'))return;
+ if(e.target.closest('[data-jp-prev]')){shiftJalaliPicker(-1);return}
+ if(e.target.closest('[data-jp-next]')){shiftJalaliPicker(1);return}
+ if(e.target.closest('[data-jp-today]')){const p=parseJalaliDate(todayJalali());activeJalaliYear=p.year;activeJalaliMonth=p.month;renderJalaliPicker();return}
+ const day=e.target.closest('[data-jp-day]');
+ if(day&&activeJalaliInput){activeJalaliInput.value=activeJalaliYear+'/'+String(activeJalaliMonth).padStart(2,'0')+'/'+String(Number(day.dataset.jpDay)).padStart(2,'0');activeJalaliInput.dispatchEvent(new Event('input',{bubbles:true}));activeJalaliInput.dispatchEvent(new Event('change',{bubbles:true}));root.classList.add('hidden');root.innerHTML='';activeJalaliInput=null;return}
+ if(e.target.closest('[data-jp-close]')){if(e.target.classList.contains('jalali-picker-back')||e.target.closest('.jalali-picker-foot')){root.classList.add('hidden');root.innerHTML='';activeJalaliInput=null}}
+});
 bootSession();
 </script>
 <script>
