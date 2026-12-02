@@ -554,6 +554,23 @@ async function usersPage(){
  };
  draw();
 }
+// Capture patient-file clicks at document level so mobile/table event bubbling cannot swallow them.
+document.addEventListener('click',e=>{
+ const edit=e.target.closest('[data-edit-patient]');
+ if(edit)return;
+ const target=e.target.closest('[data-open-patient]');
+ if(!target)return;
+ e.preventDefault();
+ e.stopPropagation();
+ const row=target.closest('tr');
+ const id=target.getAttribute('data-open-patient')||(row&&row.getAttribute('data-open-patient'));
+ if(!id){alert('شناسه بیمار پیدا نشد.');return;}
+ if(typeof window.openPatientFile!=='function'){alert('تابع باز کردن پرونده بارگذاری نشده است. صفحه را تازه‌سازی کنید.');return;}
+ Promise.resolve(window.openPatientFile(id)).catch(err=>{
+  console.error('Patient file click failed:',err);
+  alert('باز کردن پرونده با خطا روبه‌رو شد: '+friendlyError(err));
+ });
+},true);
 bootSession();
 </script>
 <script>
