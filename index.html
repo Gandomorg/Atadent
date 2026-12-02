@@ -344,7 +344,7 @@ async function openPatientFile(id){
   const content=$('patientTreatmentsContent');if(content)content.textContent='سوابق درمانی بارگذاری نشد.';
  }
 }
-window.openPatientFile=id=>openPatientFile(id);
+// Function declaration is already globally available; do not wrap it and recurse.
 function patientModal(x=null){openModal(x?'ویرایش پرونده بیمار':'ثبت بیمار جدید',`<div class="formgrid">${field('full_name','نام و نام خانوادگی','text',{required:true,value:x?.full_name})}${field('phone','شماره تماس','tel',{value:x?.phone})}${field('national_code','کد ملی','text',{value:x?.national_code})}${field('gender','جنسیت','select',{value:x?.gender||'',options:[{value:'',label:'انتخاب نشده'},{value:'male',label:'مرد'},{value:'female',label:'زن'}]})}${field('medical_history','سوابق پزشکی','textarea',{value:x?.medical_history,wide:true})}${field('notes','یادداشت','textarea',{value:x?.notes,wide:true})}</div>`,async fd=>{const obj={full_name:fd.get('full_name').trim(),phone:fval(fd,'phone'),national_code:fval(fd,'national_code'),gender:fval(fd,'gender'),medical_history:fval(fd,'medical_history'),notes:fval(fd,'notes')};let r=x?await sb.from('patients').update(obj).eq('id',x.id):await sb.from('patients').insert({...obj,created_by:currentUser.id});if(r.error)throw r.error});}
 window.editPatient=id=>patientModal(cache.patients.find(x=>x.id===id));
 function bindSearch(){const s=$('tableSearch');if(s)s.oninput=()=>{const q=s.value.toLowerCase();document.querySelectorAll('tbody tr').forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none')}}
@@ -569,8 +569,7 @@ document.addEventListener('click',e=>{
  let result;
  try{
   result=window.openPatientFile(id);
-  const root=document.getElementById('modalRoot');
-  alert('گزارش آزمایش: تابع اجرا شد. شناسه بیمار: '+id+'\nmodalRoot: '+(root?'موجود':'پیدا نشد')+'\nطول محتوای پنجره: '+(root?.innerHTML.length??'—')+'\nپنجره پرونده: '+(root?.querySelector('#patientFileBack')?'ساخته شد':'ساخته نشد'));
+
  }catch(err){alert('خطای فوری تابع: '+String(err?.message||err));throw err;}
  Promise.resolve(result).catch(err=>{
   console.error('Patient file click failed:',err);
