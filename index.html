@@ -567,7 +567,31 @@ async function ledgerPage(){
  const body=isManager
   ?table(['پزشک','سهم کل از خدمات','سهم وصولی از بیمار','سهم وصولی از بیمه','مجموع سهم وصول‌شده','سهم وصول‌نشده','پرداخت‌شده به پزشک'],summaries.map(x=>'<tr><td>'+esc(x.doctor.full_name)+'</td><td>'+money(x.total)+'</td><td>'+money(x.patientCollected)+'</td><td>'+money(x.insuranceCollected)+'</td><td>'+money(x.collected)+'</td><td>'+money(x.pending)+'</td><td>'+money(x.paid)+'</td></tr>').join(''))
   :table(['مبلغ وصول‌شده','درصد سهم','سهم وصولی پزشک','سهم کلینیک','پرداخت‌شده به پزشک','تاریخ'],rows.map(x=>'<tr><td>'+money(x.received_amount)+'</td><td>'+faNum(x.share_percent)+'٪</td><td>'+money(x.doctor_amount)+'</td><td>'+money(x.clinic_amount)+'</td><td>'+money(x.paid_to_doctor)+'</td><td>'+dateFa(x.created_at)+'</td></tr>').join(''));
- $('pageContent').innerHTML=head('دفتر سهم پزشکان',isManager?'سهم کل از خدمات ثبت‌شده محاسبه می‌شود؛ سهم وصولی بیمار و بیمه جداگانه و بر اساس مبالغ واقعاً دریافت‌شده است.':'سهم وصول‌شده شما از مبالغی که واقعاً دریافت شده‌اند.')+panel('خلاصه سهم پزشکان',body);
+ $('pageContent').innerHTML=head('دفتر سهم پزشکان',isManager?'سهم کل از خدمات ثبت‌شده محاسبه می‌شود؛ سهم وصولی بیمار و بیمه جداگانه و بر اساس مبالغ واقعاً دریافت‌شده است.':'سهم وصول‌شده شما از مبالغی که واقعاً دریافت شده‌اند.',isManager?`<button class="btn" id="addDoctorPayout">＋ ثبت تسویه پزشک</button>`:'')+panel('خلاصه سهم پزشکان',body);
+ if(isManager)$('addDoctorPayout').onclick=()=>doctorPayoutModal(docs,treatments,rows);
+}
+
+async function doctorPayoutModal(doctors,treatments,ledgerRows){
+ const body=`<div class="formgrid">${field('doctor_id','پزشک','select',{required:true,options:doctors.map(d=>({value:d.id,label:d.full_name}))})}${field('payment_method','روش پرداخت','select',{required:true,options:[{value:'transfer',label:'انتقال وجه / کارت‌به‌کارت'},{value:'card',label:'کارت‌خوان'}]})}${field('description','توضیحات','text',{wide:true})}</div><div id="doctorPayoutRows"></div><div class="notice">فقط سهم وصول‌شده و تسویه‌نشده قابل پرداخت است. مبالغ هر خدمت را می‌توانید تغییر دهید.</div>`;
+ openModal('ثبت تسویه پزشک',body,async fd=>{
+  const allocations=[...document.querySelectorAll('.payout-row')].filter(row=>row.querySelector('[name="include"]').checked).map(row=>({treatment_id:row.dataset.treatment,amount:Number(row.querySelector('[name="payout_amount"]').value)}));
+  if(!allocations.length||allocations.some(x=>!Number.isFinite(x.amount)||x.amount<=0))throw Error('حداقل یک خدمت و مبلغ معتبر برای تسویه انتخاب کنید.');
+  const amount=allocations.reduce((s,x)=>s+x.amount,0);
+  const r=await sb.rpc('record_doctor_payout',{p_doctor_id:fd.get('doctor_id'),p_amount:amount,p_payment_method:fd.get('payment_method'),p_allocations:allocations,p_description:fval(fd,'description')});
+  if(r.error)throw r.error;
+ },'ثبت تسویه');
+ const form=$('modalForm').elements;
+ const draw=()=>{
+  const doctorId=form.doctor_id.value;
+  const items=treatments.filter(t=>t.doctor_id===doctorId).map(t=>{
+   const led=ledgerRows.filter(x=>x.treatment_id===t.id);
+   const collected=led.reduce((s,x)=>s+Number(x.doctor_amount||0),0);
+   const paid=led.reduce((s,x)=>s+Number(x.paid_to_doctor||0),0);
+   return {...t,remaining:Math.max(0,collected-paid)};
+  }).filter(t=>t.remaining>0);
+  $('doctorPayoutRows').innerHTML=items.length?'<div class="panel" style="padding:10px;margin-top:12px"><b>خدمات دارای سهم قابل تسویه</b>'+items.map(t=>`<label class="payout-row" data-treatment="${t.id}" style="display:grid;grid-template-columns:24px 1fr 130px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)"><input name="include" type="checkbox" checked><span>${esc(t.description||'خدمت')} · ${money(t.remaining)} تومان</span><input name="payout_amount" type="number" min="1" max="${t.remaining}" step="1" value="${t.remaining}" style="width:100%"></label>`).join('')+'</div>':'<div class="empty">برای این پزشک سهم وصول‌شده تسویه‌نشده وجود ندارد.</div>';
+ };
+ form.doctor_id.onchange=draw;draw();
 }
 async function usersPage(){
  const {data:ds,error}=await sb.rpc('admin_list_users');
