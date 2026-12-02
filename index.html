@@ -243,7 +243,7 @@ function openModal(title,body,onSave,label='ذخیره'){
 }
 let activeJalaliInput=null,activeJalaliYear=0,activeJalaliMonth=0;
 function normalizeJalaliDigits(v){return String(v||'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c))}
-function parseJalaliDate(v){const m=normalizeJalaliDigits(v).match(/^(\\d{3,4})[/\\-](\\d{1,2})[/\\-](\\d{1,2})$/);if(!m)return null;return {year:Number(m[1]),month:Number(m[2]),day:Number(m[3])}}
+function parseJalaliDate(v){const m=normalizeJalaliDigits(v).match(/^([0-9]{3,4})[/\\-]([0-9]{1,2})[/\\-]([0-9]{1,2})$/);if(!m)return null;return {year:Number(m[1]),month:Number(m[2]),day:Number(m[3])}}
 function renderJalaliPicker(){
  const root=$('jalaliPickerRoot'),months=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'],week=['ش','ی','د','س','چ','پ','ج'];
  let html='<div class="jalali-picker-back" data-jp-close><div class="jalali-picker" role="dialog" aria-modal="true" aria-label="تقویم شمسی"><div class="jalali-picker-head"><button type="button" class="jalali-picker-nav" data-jp-prev aria-label="ماه قبل">‹</button><div class="jalali-picker-title">'+months[activeJalaliMonth-1]+' '+faNum(activeJalaliYear)+'</div><button type="button" class="jalali-picker-nav" data-jp-next aria-label="ماه بعد">›</button></div><div class="jalali-picker-grid">';
