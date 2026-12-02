@@ -511,21 +511,22 @@ async function expensesPage(){
  };
 }
 async function ledgerPage(){
- const rows=await query('doctor_ledger','*',{order:'created_at'});
+ const [rows,allocations,payments]=await Promise.all([query('doctor_ledger','*',{order:'created_at'}),query('payment_allocations','id,payment_id'),query('payments','id,payer_type')]);
  const isManager=profile.role==='manager';
  const docs=isManager?await query('doctors','id,full_name,share_percent'):[];
  const treatments=isManager?await query('treatments','id,doctor_id,doctor_share_total_amount,gross_amount,discount_amount,doctor_share_percent'):[];cache.ledger=rows;
  const summaries=isManager?docs.map(d=>{
   const tr=treatments.filter(t=>t.doctor_id===d.id), led=rows.filter(x=>x.doctor_id===d.id);
   const total=tr.reduce((sum,t)=>sum+Number(t.doctor_share_total_amount||0),0);
-  const collected=led.reduce((sum,x)=>sum+Number(x.doctor_amount||0),0);
-  const paid=led.reduce((sum,x)=>sum+Number(x.paid_to_doctor||0),0);
-  return {doctor:d,total,collected,pending:Math.max(0,total-collected),paid};
+  let patientCollected=0,insuranceCollected=0,paid=0;
+  led.forEach(x=>{const a=allocations.find(z=>z.id===x.payment_allocation_id),p=payments.find(z=>z.id===a?.payment_id);if(p?.payer_type==='insurance')insuranceCollected+=Number(x.doctor_amount||0);else patientCollected+=Number(x.doctor_amount||0);paid+=Number(x.paid_to_doctor||0)});
+  const collected=patientCollected+insuranceCollected;
+  return {doctor:d,total,patientCollected,insuranceCollected,collected,pending:Math.max(0,total-collected),paid};
  }):[];
  const body=isManager
-  ?table(['پزشک','سهم کل از خدمات','سهم وصول‌شده','سهم وصول‌نشده','پرداخت‌شده به پزشک'],summaries.map(x=>'<tr><td>'+esc(x.doctor.full_name)+'</td><td>'+money(x.total)+'</td><td>'+money(x.collected)+'</td><td>'+money(x.pending)+'</td><td>'+money(x.paid)+'</td></tr>').join(''))
+  ?table(['پزشک','سهم کل از خدمات','سهم وصولی از بیمار','سهم وصولی از بیمه','مجموع سهم وصول‌شده','سهم وصول‌نشده','پرداخت‌شده به پزشک'],summaries.map(x=>'<tr><td>'+esc(x.doctor.full_name)+'</td><td>'+money(x.total)+'</td><td>'+money(x.patientCollected)+'</td><td>'+money(x.insuranceCollected)+'</td><td>'+money(x.collected)+'</td><td>'+money(x.pending)+'</td><td>'+money(x.paid)+'</td></tr>').join(''))
   :table(['مبلغ وصول‌شده','درصد سهم','سهم وصولی پزشک','سهم کلینیک','پرداخت‌شده به پزشک','تاریخ'],rows.map(x=>'<tr><td>'+money(x.received_amount)+'</td><td>'+faNum(x.share_percent)+'٪</td><td>'+money(x.doctor_amount)+'</td><td>'+money(x.clinic_amount)+'</td><td>'+money(x.paid_to_doctor)+'</td><td>'+dateFa(x.created_at)+'</td></tr>').join(''));
- $('pageContent').innerHTML=head('دفتر سهم پزشکان',isManager?'سهم کل از خدمات ثبت‌شده محاسبه می‌شود؛ سهم وصول‌شده فقط از مبالغ واقعاً دریافت‌شده است.':'سهم وصول‌شده شما از مبالغی که واقعاً دریافت شده‌اند.')+panel('خلاصه سهم پزشکان',body);
+ $('pageContent').innerHTML=head('دفتر سهم پزشکان',isManager?'سهم کل از خدمات ثبت‌شده محاسبه می‌شود؛ سهم وصولی بیمار و بیمه جداگانه و بر اساس مبالغ واقعاً دریافت‌شده است.':'سهم وصول‌شده شما از مبالغی که واقعاً دریافت شده‌اند.')+panel('خلاصه سهم پزشکان',body);
 }
 async function usersPage(){
  const {data:ds,error}=await sb.rpc('admin_list_users');
