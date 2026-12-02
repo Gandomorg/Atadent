@@ -366,17 +366,51 @@ async function treatmentsPage(){
  if(profile.role==='doctor'){const r=await sb.rpc('get_my_treatments');if(r.error)throw r.error;data=r.data||[]}
  else data=await query('treatments','*',{order:'treatment_date'});
  const isDoctor=profile.role==='doctor';
- const [patients,doctors,services]=await Promise.all([
-  query('patients','id,full_name'),query('doctors','id,full_name,profile_id,share_percent'),query('services','id,title,default_price')
+ const [patients,doctors,services,allocations,claims]=await Promise.all([
+  query('patients','id,full_name'),query('doctors','id,full_name,profile_id,share_percent'),query('services','id,title,default_price'),
+  isDoctor?Promise.resolve([]):query('payment_allocations','treatment_id'),isDoctor?Promise.resolve([]):query('insurance_claims','treatment_id,requested_amount')
  ]);
  cache.treatments=data;
  const rows=data.map(t=>isDoctor
   ?`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(patients.find(x=>x.id===t.patient_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td><span class="pill">${esc(t.status)}</span></td></tr>`
-  :`<tr><td>${faNum(t.invoice_number||0)}</td><td>${dateFa(t.treatment_date)}</td><td>${esc(patients.find(x=>x.id===t.patient_id)?.full_name||'—')}</td><td>${esc(doctors.find(x=>x.id===t.doctor_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>${money(t.gross_amount)}</td><td>${money(t.discount_amount)}</td><td>${money(t.insurance_share_amount)}</td><td>${money(t.doctor_share_total_amount)}</td><td>${money(t.doctor_share_amount)}</td><td>${money(t.patient_payable_amount)}</td><td>${money(t.patient_balance)}</td><td><span class="pill">${statusFa(t.payment_status)}</span></td></tr>`).join('');
- $('pageContent').innerHTML=head('درمان‌ها',isDoctor?'ثبت خدمات درمانی پرونده‌های تخصیص‌یافته؛ اطلاعات مالی در دسترس نیست.':'هر خدمت یک ردیف مستقل دارد و ردیف‌های یک فاکتور شماره مشترک دارند.',`<button class="btn" id="addTreatment">＋ ${isDoctor?'ثبت خدمت بیمار':'ثبت درمان'}</button>`)+panel('فهرست درمان‌ها',table(isDoctor?['تاریخ','بیمار','خدمت','وضعیت']:['شماره فاکتور','تاریخ','بیمار','پزشک','خدمت','مبلغ پایه','تخفیف','سهم بیمه','سهم کل پزشک','سهم وصول‌شده پزشک','سهم بیمار','مانده بیمار','وضعیت پرداخت'],rows));
+  :`<tr><td>${faNum(t.invoice_number||0)}</td><td>${dateFa(t.treatment_date)}</td><td>${esc(patients.find(x=>x.id===t.patient_id)?.full_name||'—')}</td><td>${esc(doctors.find(x=>x.id===t.doctor_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>${money(t.gross_amount)}</td><td>${money(t.discount_amount)}</td><td>${money(t.insurance_share_amount)}</td><td>${money(t.doctor_share_total_amount)}</td><td>${money(t.doctor_share_amount)}</td><td>${money(t.patient_payable_amount)}</td><td>${money(t.patient_balance)}</td><td><span class="pill">${statusFa(t.payment_status)}</span></td><td><button class="btn secondary small" data-edit-treatment="${t.id}">ویرایش</button></td></tr>`).join('');
+ $('pageContent').innerHTML=head('درمان‌ها',isDoctor?'ثبت خدمات درمانی پرونده‌های تخصیص‌یافته؛ اطلاعات مالی در دسترس نیست.':'هر خدمت یک ردیف مستقل دارد و ردیف‌های یک فاکتور شماره مشترک دارند.',`<button class="btn" id="addTreatment">＋ ${isDoctor?'ثبت خدمت بیمار':'ثبت درمان'}</button>`)+panel('فهرست درمان‌ها',table(isDoctor?['تاریخ','بیمار','خدمت','وضعیت']:['شماره فاکتور','تاریخ','بیمار','پزشک','خدمت','مبلغ پایه','تخفیف','سهم بیمه','سهم کل پزشک','سهم وصول‌شده پزشک','سهم بیمار','مانده بیمار','وضعیت پرداخت','عملیات'],rows));
  $('addTreatment').onclick=()=>isDoctor?doctorTreatmentModal(patients,services,doctors.find(d=>d.profile_id===currentUser.id)):treatmentModal(patients,doctors,services);
+ if(!isDoctor)document.querySelectorAll('[data-edit-treatment]').forEach(b=>b.onclick=()=>editTreatmentModal(data.find(t=>t.id===b.dataset.editTreatment),patients,doctors,services,allocations,claims));
 }
 
+async function editTreatmentModal(t,patients,doctors,services,allocations,claims){
+ if(!t)return;
+ const hasPayments=allocations.some(a=>a.treatment_id===t.id);
+ const claim=claims.find(c=>c.treatment_id===t.id);
+ const parts=new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(t.treatment_date||Date.now()));
+ const dp=Object.fromEntries(parts.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
+ const dateValue=dp.year+'/'+dp.month+'/'+dp.day;
+ const body=`<div class="notice">ویرایش این خدمت، مبلغ فاکتور و مانده‌ها را از نو محاسبه می‌کند. پرداخت‌های قبلی حذف یا تغییر نمی‌کنند.${hasPayments?'<br><b>به دلیل وجود پرداخت، پزشک انجام‌دهنده قابل تغییر نیست.</b>':''}${claim?'<br>مطالبه بیمه ثبت‌شده حفظ می‌شود و مبلغ آن در این فرم تغییر نمی‌کند.':''}</div>
+ <div class="formgrid">
+ ${field('service_id','خدمت','select',{required:true,value:t.service_id,options:services.map(x=>({value:x.id,label:x.title}))})}
+ ${field('doctor_id','پزشک انجام‌دهنده','select',{required:true,value:t.doctor_id,options:doctors.map(x=>({value:x.id,label:x.full_name}))})}
+ ${field('treatment_date','تاریخ انجام خدمت','jalali',{required:true,value:dateValue})}
+ ${field('gross_amount','مبلغ واقعی خدمت (تومان)','number',{required:true,min:0,step:1,value:t.gross_amount})}
+ ${field('discount_percent','درصد تخفیف','number',{required:true,min:0,max:100,step:0.01,value:t.discount_percent??0})}
+ ${field('discount_amount','مبلغ تخفیف (محاسبه‌شده)','number',{value:t.discount_amount,step:1})}
+ ${field('doctor_share_percent','درصد سهم پزشک','number',{required:true,min:0,max:100,step:0.01,value:t.doctor_share_percent??0})}
+ <div class="field wide"><label>شرح خدمت</label><textarea name="description">${esc(t.description||'')}</textarea></div>
+ </div><p class="muted" style="font-size:11px">سهم وصول‌شده پزشک از پرداخت‌های ثبت‌شده محاسبه می‌شود؛ تغییر درصد، سهم کل خدمت را به‌روزرسانی می‌کند.</p>`;
+ openModal('ویرایش درمان',body,async fd=>{
+  const gross=Number(fd.get('gross_amount')),percent=Number(fd.get('discount_percent')),share=Number(fd.get('doctor_share_percent'));
+  if(!Number.isFinite(gross)||gross<0||!Number.isFinite(percent)||percent<0||percent>100||!Number.isFinite(share)||share<0||share>100)throw Error('مبلغ یا درصدهای واردشده معتبر نیستند.');
+  const discount=Math.round(gross*percent/100);
+  if(claim&&Number(claim.requested_amount||0)>gross-discount)throw Error('مبلغ نهایی نباید از مبلغ مطالبه ثبت‌شده بیمه کمتر شود؛ ابتدا مطالبه بیمه را اصلاح کنید.');
+  const doctorId=hasPayments?t.doctor_id:fd.get('doctor_id');
+  const update={service_id:fd.get('service_id'),doctor_id:doctorId,treatment_date:new Date(jalaliToGregorian(fd.get('treatment_date'))+'T12:00:00').toISOString(),gross_amount:gross,discount_amount:discount,discount_percent:percent,doctor_share_percent:share,description:fval(fd,'description')};
+  const r=await sb.from('treatments').update(update).eq('id',t.id).select('id').single();if(r.error)throw r.error;
+  if(!hasPayments){const existing=await sb.from('patient_doctors').select('id').eq('patient_id',t.patient_id).eq('doctor_id',doctorId).eq('is_active',true).maybeSingle();if(existing.error)throw existing.error;if(!existing.data){const a=await sb.from('patient_doctors').insert({patient_id:t.patient_id,doctor_id:doctorId,assigned_by:currentUser.id});if(a.error)throw a.error}}
+ });
+ const form=$('modalForm'),grossInput=form.elements.gross_amount,percentInput=form.elements.discount_percent,discountInput=form.elements.discount_amount;
+ discountInput.readOnly=true;const recalc=()=>{discountInput.value=Math.round(Number(grossInput.value||0)*Number(percentInput.value||0)/100)};
+ grossInput.addEventListener('input',recalc);percentInput.addEventListener('input',recalc);if(hasPayments)form.elements.doctor_id.disabled=true;
+}
 async function doctorTreatmentModal(patients,services,doctor){
  if(!doctor)throw new Error('حساب پزشک به پرونده پزشک متصل نشده است؛ مدیر باید اتصال را تکمیل کند.');
  openModal('ثبت خدمت در پرونده بیمار',`<div class="formgrid">${field('patient_id','بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))})}${field('service_id','خدمت','select',{required:true,options:services.map(x=>({value:x.id,label:x.title}))})}${field('treatment_date','تاریخ انجام خدمت','jalali',{required:true,value:todayJalali()})}${field('description','شرح خدمت و یادداشت بالینی','textarea',{wide:true})}</div><p class="muted" style="font-size:11px">این ثبت فقط در پرونده درمانی ذخیره می‌شود و پزشک به قیمت، تخفیف، فاکتور یا اطلاعات مالی دسترسی ندارد.</p>`,async fd=>{
