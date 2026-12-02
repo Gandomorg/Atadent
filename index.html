@@ -456,7 +456,7 @@ async function treatmentModal(patients,doctors,services){
  <div class="field"><label>بیمه</label><select name="insurer"><option value="">بدون بیمه</option>${ins.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div>
  <div class="field"><label>مبلغ مطالبه بیمه</label><input name="claim" type="number" min="0" step="1" value="0"></div>
  <div class="field wide"><label>شرح خدمت</label><textarea name="description"></textarea></div></div></div>`;
- const body=`<div class="formgrid">${field('patient_id','بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))})}${field('treatment_date','تاریخ مراجعه','jalali',{required:true,value:todayJalali()})}</div><section class="panel" style="padding:12px;margin-top:12px"><div class="panelhead"><h3>خدمات این فاکتور</h3><button type="button" class="btn secondary small" id="addLine">＋ افزودن خدمت</button></div><div id="lines">${rowHtml(0)}</div><div class="cards"><div class="stat"><small>جمع اولیه</small><strong id="sumGross">۰</strong></div><div class="stat"><small>جمع تخفیف</small><strong id="sumDiscount">۰</strong></div><div class="stat"><small>مجموع نهایی</small><strong id="sumNet">۰</strong></div></div></section><p class="muted">هر خدمت ردیف مستقل دارد؛ تخفیف درصدی فقط روی همان خدمت اعمال می‌شود. تمام ردیف‌ها شماره فاکتور مشترک خواهند داشت.</p>`;
+ const body=`<div class="formgrid">${field('patient_id','بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))})}${field('treatment_date','تاریخ مراجعه','jalali',{required:true,value:todayJalali()})}</div><section class="panel" style="padding:12px;margin-top:12px"><div class="panelhead"><h3>خدمات این فاکتور</h3><button type="button" class="btn secondary small" id="addLine">＋ افزودن خدمت</button></div><div id="lines">${rowHtml(0)}</div><div class="cards"><div class="stat"><small>جمع اولیه</small><strong id="sumGross">۰</strong></div><div class="stat"><small>جمع تخفیف</small><strong id="sumDiscount">۰</strong></div><div class="stat"><small>مجموع نهایی</small><strong id="sumNet">۰</strong></div></div></section><section class="panel" style="padding:12px"><h3 style="font-size:14px;margin:0 0 10px">نحوه پرداخت</h3><div class="formgrid">\${field('payment_mode','روش پرداخت','select',{options:[{value:'cash',label:'نقدی (تسویه کامل)'},{value:'installment',label:'اقساطی'}]})}<div id="installmentFields" class="formgrid hidden">\${field('installment_count','تعداد اقساط','number',{required:true,min:1,max:36,step:1,value:3})}\${field('first_due_date','تاریخ اولین سررسید','jalali',{required:true,value:todayJalali()})}</div></div><p class="muted" style="font-size:11px;margin:8px 0 0">در حالت نقدی، سهم بیمار همان لحظه به‌طور کامل دریافت و ثبت می‌شود. در حالت اقساطی، بدهی بیمار به اقساط مساوی ماهانه تقسیم می‌شود؛ سهم بیمه جداگانه باقی می‌ماند.</p></section><p class="muted">هر خدمت ردیف مستقل دارد؛ تخفیف درصدی فقط روی همان خدمت اعمال می‌شود. تمام ردیف‌ها شماره فاکتور مشترک خواهند داشت.</p>`;
  openModal('ثبت مراجعه و فاکتور چندخدمتی',body,async fd=>{
   const patientId=fd.get('patient_id'),lines=[...document.querySelectorAll('#lines [data-line]')].map(el=>{
    const v=n=>el.querySelector('[name="'+n+'"]').value,g=Number(v('gross')||0),p=Number(v('percent')||0),d=Math.round(g*p/100),c=Number(v('claim')||0),ins=v('insurer')||null;
@@ -470,14 +470,23 @@ async function treatmentModal(patients,doctors,services){
    insurance_company_id:x.insurer,insurance_requested_amount:x.claim,
    insurance_approved_amount:x.claim
   }));
-  const r=await sb.rpc('create_clinic_invoice',{
+  const paymentMode=fd.get('payment_mode');
+  const r=await sb.rpc('create_clinic_invoice_with_payment',{
    p_patient_id:patientId,
    p_treatment_date:new Date(jalaliToGregorian(fd.get('treatment_date'))+'T12:00:00').toISOString(),
    p_lines:payload,
+   p_payment_mode:paymentMode,
+   p_installment_count:paymentMode==='installment'?Number(fd.get('installment_count')):null,
+   p_first_due_date:paymentMode==='installment'?jalaliToGregorian(fd.get('first_due_date')):null,
    p_description:'فاکتور چندخدمتی'
   });
   if(r.error)throw r.error;
  });
+ const paymentModeSelect=$('modalForm').elements.payment_mode;
+ const installmentFields=$('installmentFields');
+ const syncPaymentFields=()=>installmentFields.classList.toggle('hidden',paymentModeSelect.value!=='installment');
+ paymentModeSelect.addEventListener('change',syncPaymentFields);
+ syncPaymentFields();
  const root=$('lines');let n=1;
  const calc=()=>{let g=0,d=0;root.querySelectorAll('[data-line]').forEach(el=>{const a=Number(el.querySelector('[name=gross]').value||0),p=Number(el.querySelector('[name=percent]').value||0),b=Math.round(a*p/100);el.querySelector('[name=discount]').value=b;el.querySelector('[name=net]').value=a-b;g+=a;d+=b});$('sumGross').textContent=money(g);$('sumDiscount').textContent=money(d);$('sumNet').textContent=money(g-d)};
  const bind=el=>{const svc=el.querySelector('[name=service_id]'),gross=el.querySelector('[name=gross]');svc.onchange=()=>{gross.value=svc.selectedOptions[0]?.dataset.price||0;calc()};gross.oninput=calc;el.querySelector('[name=percent]').oninput=calc;el.querySelector('[data-remove]').onclick=()=>{if(root.querySelectorAll('[data-line]').length>1){el.remove();calc()}};svc.dispatchEvent(new Event('change'))};
@@ -533,7 +542,7 @@ async function paymentsPage(){
  $('pageContent').innerHTML=head('دریافت‌ها','ثبت دریافت از طریق انتقال وجه / کارت‌به‌کارت یا کارت‌خوان؛ پرداخت‌ها به خدمات تخصیص می‌یابند.',`<button class="btn" id="addPayment">＋ ثبت دریافت</button>`)+panel('تاریخچه دریافت‌ها',table(['تاریخ','پرداخت‌کننده','نام','مبلغ','روش','توضیحات'],rows));
  $('addPayment').onclick=()=>paymentModal();
 }
-function methodFa(m){return ({cash:'نقدی (ثبت قدیمی)',card:'کارت‌خوان',transfer:'انتقال وجه / کارت‌به‌کارت',cheque:'چک (ثبت قدیمی)',other:'سایر (ثبت قدیمی)'})[m]||m}
+function methodFa(m){return ({cash:'نقدی',card:'کارت‌خوان',transfer:'انتقال وجه / کارت‌به‌کارت',cheque:'چک (ثبت قدیمی)',other:'سایر (ثبت قدیمی)'})[m]||m}
 async function paymentModal(){
  const [patients,ins,ts,doctors,installments,installmentLinks]=await Promise.all([query('patients','id,full_name'),query('insurance_companies','id,name'),query('treatments','id,patient_id,doctor_id,invoice_id,description,gross_amount,discount_amount,insurance_company_id'),query('doctors','id,full_name,share_percent'),query('invoice_installments','*'),query('installment_payment_links','*')]);
  const inv=await query('invoices','id,invoice_number,patient_id,total_amount').catch(()=>[]);
