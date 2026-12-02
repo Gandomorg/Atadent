@@ -560,16 +560,21 @@ document.addEventListener('click',e=>{
  if(edit)return;
  const target=e.target.closest('[data-open-patient]');
  if(!target)return;
- alert('آزمایش آتادنت: کلیک پرونده دریافت شد.');
  e.preventDefault();
  e.stopPropagation();
  const row=target.closest('tr');
  const id=target.getAttribute('data-open-patient')||(row&&row.getAttribute('data-open-patient'));
  if(!id){alert('شناسه بیمار پیدا نشد.');return;}
  if(typeof window.openPatientFile!=='function'){alert('تابع باز کردن پرونده بارگذاری نشده است. صفحه را تازه‌سازی کنید.');return;}
- Promise.resolve(window.openPatientFile(id)).catch(err=>{
+ let result;
+ try{
+  result=window.openPatientFile(id);
+  const root=document.getElementById('modalRoot');
+  alert('گزارش آزمایش: تابع اجرا شد. شناسه بیمار: '+id+'\nmodalRoot: '+(root?'موجود':'پیدا نشد')+'\nطول محتوای پنجره: '+(root?.innerHTML.length??'—')+'\nپنجره پرونده: '+(root?.querySelector('#patientFileBack')?'ساخته شد':'ساخته نشد'));
+ }catch(err){alert('خطای فوری تابع: '+String(err?.message||err));throw err;}
+ Promise.resolve(result).catch(err=>{
   console.error('Patient file click failed:',err);
-  alert('باز کردن پرونده با خطا روبه‌رو شد: '+friendlyError(err));
+  alert('خطا در ادامه باز کردن پرونده: '+String(err?.message||err));
  });
 },true);
 bootSession();
