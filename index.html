@@ -539,7 +539,7 @@ function appointmentModal(patients,doctors){
 async function paymentsPage(){
  const [payments,patients,ins]=await Promise.all([query('payments','*',{order:'received_at'}),query('patients','id,full_name'),query('insurance_companies','id,name')]);
  const rows=payments.map(p=>`<tr><td>${dateFa(p.received_at)}</td><td>${p.payer_type==='patient'?'بیمار':'بیمه'}</td><td>${esc((p.payer_type==='patient'?patients.find(x=>x.id===p.patient_id)?.full_name:ins.find(x=>x.id===p.insurance_company_id)?.name)||'—')}</td><td>${money(p.amount)}</td><td>${methodFa(p.payment_method)}</td><td>${esc(p.description||'—')}</td></tr>`).join('');
- $('pageContent').innerHTML=head('دریافت‌ها','ثبت دریافت از طریق انتقال وجه / کارت‌به‌کارت یا کارت‌خوان؛ پرداخت‌ها به خدمات تخصیص می‌یابند.',`<button class="btn" id="addPayment">＋ ثبت دریافت</button>`)+panel('تاریخچه دریافت‌ها',table(['تاریخ','پرداخت‌کننده','نام','مبلغ','روش','توضیحات'],rows));
+ $('pageContent').innerHTML=head('دریافت‌ها','سوابق دریافت نقدی، انتقال وجه و کارت‌خوان؛ پرداخت‌ها به خدمات تخصیص می‌یابند.',`<button class="btn" id="addPayment">＋ ثبت دریافت</button>`)+panel('تاریخچه دریافت‌ها',table(['تاریخ','پرداخت‌کننده','نام','مبلغ','روش','توضیحات'],rows));
  $('addPayment').onclick=()=>paymentModal();
 }
 function methodFa(m){return ({cash:'نقدی',card:'کارت‌خوان',transfer:'انتقال وجه / کارت‌به‌کارت',cheque:'چک (ثبت قدیمی)',other:'سایر (ثبت قدیمی)'})[m]||m}
