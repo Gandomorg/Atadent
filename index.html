@@ -593,8 +593,8 @@ async function paymentModal(initialInstallmentId=null,initialPayer='patient'){
   const amount=Number(fd.get('amount'));if(!allocations.length)throw Error('حداقل یک درمان برای تخصیص انتخاب کنید.');
   if(allocations.some(a=>!Number.isFinite(a.share_percent)||a.share_percent<0||a.share_percent>100))throw Error('درصد سهم باید بین صفر تا صد باشد.');
   if(allocations.reduce((s,a)=>s+a.amount,0)!==amount)throw Error('جمع تخصیص‌ها باید دقیقاً برابر مبلغ دریافتی باشد.');
-  const args={p_payer_type:payer,p_patient_id:payer==='patient'?fd.get('patient_id'):null,p_insurance_company_id:payer==='insurance'?fd.get('insurance_company_id'):null,p_invoice_id:fval(fd,'invoice_id'),p_amount:amount,p_payment_method:null,p_allocations:allocations,p_description:fval(fd,'description')};
-  const installmentId=fd.get('installment_id');const r=installmentId?await sb.rpc('record_installment_payment',{p_installment_id:installmentId,p_payer_type:payer,p_patient_id:args.p_patient_id,p_amount:amount,p_payment_method:null,p_allocations:allocations,p_description:args.p_description}):await sb.rpc('record_clinic_payment',args);if(r.error)throw r.error;
+  const args={p_payer_type:payer,p_patient_id:payer==='patient'?fd.get('patient_id'):null,p_insurance_company_id:payer==='insurance'?fd.get('insurance_company_id'):null,p_invoice_id:fval(fd,'invoice_id'),p_amount:amount,p_allocations:allocations,p_description:fval(fd,'description')};
+  const installmentId=fd.get('installment_id');const r=installmentId?await sb.rpc('record_installment_payment',{p_installment_id:installmentId,p_payer_type:payer,p_patient_id:args.p_patient_id,p_amount:amount,p_allocations:allocations,p_description:args.p_description}):await sb.rpc('record_clinic_payment',args);if(r.error)throw r.error;
  },'ثبت دریافت');
  const f=$('modalForm').elements,payerType=f.payer_type,selectWrap=$('payerSelect');
  f.invoice_id.onchange=()=>{const chosen=inv.find(x=>x.id===f.invoice_id.value);if(chosen&&payerType.value==='patient'){if(f.patient_id)f.patient_id.value=chosen.patient_id;}refreshAlloc()};
@@ -655,7 +655,7 @@ async function doctorPayoutModal(doctors,treatments,ledgerRows){
   const allocations=[...document.querySelectorAll('.payout-row')].filter(row=>row.querySelector('[name="include"]').checked).map(row=>({treatment_id:row.dataset.treatment,amount:Number(row.querySelector('[name="payout_amount"]').value)}));
   if(!allocations.length||allocations.some(x=>!Number.isFinite(x.amount)||x.amount<=0))throw Error('حداقل یک خدمت و مبلغ معتبر برای تسویه انتخاب کنید.');
   const amount=allocations.reduce((s,x)=>s+x.amount,0);
-  const r=await sb.rpc('record_doctor_payout',{p_doctor_id:fd.get('doctor_id'),p_amount:amount,p_payment_method:fd.get('payment_method'),p_allocations:allocations,p_description:fval(fd,'description')});
+  const r=await sb.rpc('record_doctor_payout',{p_doctor_id:fd.get('doctor_id'),p_amount:amount,p_allocations:allocations,p_description:fval(fd,'description')});
   if(r.error)throw r.error;
  },'ثبت تسویه');
  const form=$('modalForm').elements;
