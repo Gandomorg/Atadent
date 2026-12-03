@@ -445,7 +445,7 @@ async function doctorTreatmentModal(patients,services,doctor){
  });
 }
 async function treatmentModal(patients,doctors,services){
- const [ins,rates]=await Promise.all([query('insurance_companies','id,name,franchise_percent').catch(()=>[]),query('insurance_service_rates','*').catch(()=>[])]);
+ let ins=[],rates=[];
  const rowHtml=i=>`<div class="treatment-line panel" data-line style="padding:12px;margin:10px 0"><div class="panelhead"><b>خدمت ${faNum(i+1)}</b><button type="button" class="btn ghost small" data-remove>حذف</button></div><div class="formgrid">
  <div class="field"><label>خدمت</label><select name="service_id" required>${services.filter(x=>x.is_active!==false).map(x=>`<option value="${x.id}" data-price="${Number(x.default_price||0)}">${esc(x.title)}</option>`).join('')}</select></div>
  <div class="field"><label>پزشک انجام‌دهنده</label><select name="doctor_id" required>${doctors.map(x=>`<option value="${x.id}">${esc(x.full_name)}</option>`).join('')}</select></div>
@@ -530,6 +530,7 @@ async function treatmentModal(patients,doctors,services){
   svc.dispatchEvent(new Event('change'));
  };
  bind(root.firstElementChild);$('addLine').onclick=()=>{const w=document.createElement('div');w.innerHTML=rowHtml(n++);root.appendChild(w.firstElementChild);bind(root.lastElementChild)};
+ Promise.all([query('insurance_companies','id,name,franchise_percent').catch(()=>[]),query('insurance_service_rates','*').catch(()=>[])]).then(([companies,serviceRates])=>{ins=companies;rates=serviceRates;root.querySelectorAll('[name=insurer]').forEach(sel=>{const selected=sel.value;sel.innerHTML='<option value="">بدون بیمه</option>'+ins.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');sel.value=selected;});calc();}).catch(e=>console.warn('Insurance options could not be loaded:',e));
 }
 
 async function invoicesPage(){
