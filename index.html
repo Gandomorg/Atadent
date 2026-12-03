@@ -140,16 +140,15 @@ const faNum = n => new Intl.NumberFormat('fa-IR').format(Number(n||0));
 const money = n => faNum(n)+' تومان';
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateFa = d => {if(!d)return '—';const parts=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',useGrouping:false}).formatToParts(new Date(d));return parts.map(p=>p.type==='year'?new Intl.NumberFormat('fa-IR',{useGrouping:false}).format(Number(p.value)):p.value).join('')};
-function todayJalali(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return p.year+'/'+String(p.month).padStart(2,'0')+'/'+String(p.day).padStart(2,'0')}
+function todayJalali(){const p=jParts(new Date());return p.year+'/'+String(p.month).padStart(2,'0')+'/'+String(p.day).padStart(2,'0')}
 function jalaliToGregorian(value){
  const normalized=String(value||'').trim().replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
  const m=normalized.match(/^([0-9]{3,4})[/\-]([0-9]{1,2})[/\-]([0-9]{1,2})$/);
  if(!m)throw new Error('تاریخ را به شکل سال/ماه/روز شمسی وارد کنید؛ مانند ۱۴۰۵/۰۸/۰۸.');
  const jy=Number(m[1]),jm=Number(m[2]),jd=Number(m[3]);
  if(jm<1||jm>12||jd<1||jd>31)throw new Error('تاریخ شمسی معتبر نیست.');
- const fmt=new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
  const start=Date.UTC(jy+621,2,15);
- for(let i=-12;i<380;i++){const d=new Date(start+i*86400000),p=Object.fromEntries(fmt.formatToParts(d).filter(x=>x.type!=='literal').map(x=>[x.type,Number(x.value)]));if(p.year===jy&&p.month===jm&&p.day===jd)return d.toISOString().slice(0,10);}
+ for(let i=-12;i<380;i++){const d=new Date(start+i*86400000),p=jParts(d);if(p.year===jy&&p.month===jm&&p.day===jd)return d.toISOString().slice(0,10);}
  throw new Error('تاریخ شمسی واردشده معتبر نیست.');
 }
 function setMsg(el,text,type=''){el.textContent=text;el.className='msg '+type}
@@ -287,8 +286,8 @@ async function go(page){
  }catch(e){root.innerHTML=head('خطا در بارگذاری','')+`<div class="notice">${esc(friendlyError(e))}</div><button class="btn" onclick="go('${page}')">تلاش دوباره</button>`;renderNav()}
 }
 const JMONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
-const jFmt=new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'numeric',day:'numeric'});
-function jParts(d){const o={};jFmt.formatToParts(d).forEach(x=>{if(x.type!=='literal')o[x.type]=Number(x.value)});return o}
+const jFmt=new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric'});
+function jParts(d){const o={};jFmt.formatToParts(d).forEach(x=>{if(x.type!=='literal')o[x.type]=Number(x.value)});if(!Number.isFinite(o.year)){const p=jFmt.formatToParts(d);const y=p.find(x=>x.type==='relatedYear')?.value||p.find(x=>x.type==='yearName')?.value||'';const m=String(y).match(/[0-9]{3,4}/);if(m)o.year=Number(m[0])}return o}
 function dashMonthKey(d){const x=/^\d{4}-\d{2}-\d{2}$/.test(String(d))?new Date(d+'T12:00:00'):new Date(d);if(isNaN(x))return '';const p=jParts(x);return p.year+'-'+String(p.month).padStart(2,'0')}
 function dashMonths(){const a=[];let {year:y,month:m}=jParts(new Date());for(let i=0;i<6;i++){a.unshift({key:y+'-'+String(m).padStart(2,'0'),label:JMONTHS[m-1]});m--;if(m<1){m=12;y--}}return a}
 function dashChart(title,series){const ms=dashMonths(),mx=Math.max(1,...series.flatMap(s=>ms.map(m=>Number(s.values[m.key]||0))));const leg=series.map(s=>'<span><i class="dash-dot" style="background:'+s.color+'"></i>'+esc(s.label)+'</span>').join('');const bars=ms.map(m=>'<div class="dash-month">'+series.map(s=>{const v=Number(s.values[m.key]||0),h=v?Math.max(3,Math.round(v/mx*100)):0;return '<div class="dash-bar" title="'+esc(s.label)+' · '+esc(m.label)+': '+money(v)+'" style="height:'+h+'%;background:'+s.color+'"></div>'}).join('')+'</div>').join('');return panel(title,'<div class="dash-legend">'+leg+'</div><div class="dash-chart">'+bars+'</div><div style="display:flex;gap:10px">'+ms.map(m=>'<div class="dash-label" style="flex:1">'+esc(m.label)+'</div>').join('')+'</div>')}
@@ -409,9 +408,8 @@ async function editTreatmentModal(t,patients,doctors,services,allocations,claims
  if(!t)return;
  const hasPayments=allocations.some(a=>a.treatment_id===t.id);
  const claim=claims.find(c=>c.treatment_id===t.id);
- const parts=new Intl.DateTimeFormat('en-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(t.treatment_date||Date.now()));
- const dp=Object.fromEntries(parts.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
- const dateValue=dp.year+'/'+dp.month+'/'+dp.day;
+ const dp=jParts(new Date(t.treatment_date||Date.now()));
+ const dateValue=dp.year+'/'+String(dp.month).padStart(2,'0')+'/'+String(dp.day).padStart(2,'0');
  const body=`<div class="notice">ویرایش این خدمت، مبلغ فاکتور و مانده‌ها را از نو محاسبه می‌کند. پرداخت‌های قبلی حذف یا تغییر نمی‌کنند.${hasPayments?'<br><b>به دلیل وجود پرداخت، پزشک انجام‌دهنده قابل تغییر نیست.</b>':''}${claim?'<br>مطالبه بیمه ثبت‌شده حفظ می‌شود و مبلغ آن در این فرم تغییر نمی‌کند.':''}</div>
  <div class="formgrid">
  ${field('service_id','خدمت','select',{required:true,value:t.service_id,options:services.map(x=>({value:x.id,label:x.title}))})}
