@@ -715,11 +715,9 @@ async function usersPage(){
 }
 // Capture patient-file clicks at document level so mobile/table event bubbling cannot swallow them.
 function normalizeNumericText(value){return String(value??'').replace(/[٬,،\s]/g,'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));}
-function formatMoneyInput(input){const raw=normalizeNumericText(input.value);if(raw===''||!Number.isFinite(Number(raw)))return;const start=input.selectionStart??input.value.length,before=input.value.slice(0,start),digitsBefore=(before.match(/[0-9]/g)||[]).length,formatted=new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(Number(raw));input.value=formatted;let pos=0,count=0;while(pos<formatted.length&&count<digitsBefore){if(/[0-9]/.test(formatted[pos]))count++;pos++;}try{input.setSelectionRange(pos,pos)}catch(_){}}
+function formatMoneyInput(input){let raw=normalizeNumericText(input.value).replace(/[^0-9.\-]/g,'');if(raw===''||raw==='-'||!Number.isFinite(Number(raw)))return;const negative=raw.startsWith('-')?'-':'';raw=raw.replace(/-/g,'');const parts=raw.split('.');const integer=(parts.shift()||'').replace(/\B(?=(\d{3})+(?!\d))/g,',');const fraction=parts.length?'.'+parts.join('').slice(0,2):'';input.value=negative+integer+fraction;}
 document.addEventListener('focusin',e=>{const el=e.target;if(el.matches('[data-money-input]'))el.value=normalizeNumericText(el.value)});
-document.addEventListener('input',e=>{const el=e.target;if(el.matches('[data-money-input]'))formatMoneyInput(el)});
-document.addEventListener('focusout',e=>{const el=e.target;if(el.matches('[data-money-input]'))formatMoneyInput(el)});
-document.addEventListener('submit',e=>{e.target.querySelectorAll('[data-number-input]').forEach(el=>{el.value=normalizeNumericText(el.value)})},true);
+document.addEventListener('focusout',e=>{const el=e.target;if(el.matches('[data-money-input]'))formatMoneyInput(el)});document.addEventListener('submit',e=>{e.target.querySelectorAll('[data-number-input]').forEach(el=>{el.value=normalizeNumericText(el.value)})},true);
 document.addEventListener('click',e=>{
  const edit=e.target.closest('[data-edit-patient]');
  if(edit)return;
