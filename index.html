@@ -310,9 +310,8 @@ async function dashboard(){
   if(results[0].error)throw results[0].error;if(results[3].error)throw results[3].error;
   const ts=results[0].data||[],ledger=results[1].data||[],claims=results[2],alloc=results[3].data||[],ids=new Set(ts.map(t=>t.id)),inc={};ms.forEach(m=>inc[m.key]=0);
   ledger.forEach(x=>{const k=dashMonthKey(x.created_at);if(keys.has(k))inc[k]+=Number(x.doctor_amount||0)});
-  const paid={};alloc.forEach(a=>{if(ids.has(a.treatment_id))paid[a.treatment_id]=(paid[a.treatment_id]||0)+Number(a.amount||0)});
-  const open=claims.map(x=>Object.assign({},x,{remaining:Math.max(0,Number(x.requested_amount||0)-(paid[x.treatment_id]||0))})).filter(x=>x.remaining>0);
-  const total=ledger.reduce((s,x)=>s+Number(x.doctor_amount||0),0),due=open.reduce((s,x)=>s+x.remaining,0),by={};open.forEach(x=>{const n=x.insurance_company_name||'نامشخص';by[n]=(by[n]||0)+x.remaining});
+  const {open,due,by}=computeInsuranceOutstanding(claims,alloc,ids);
+  const total=ledger.reduce((sum,x)=>sum+Number(x.doctor_amount||0),0);
   const rows=open.map(x=>'<tr><td>'+esc(x.insurance_company_name||'—')+'</td><td>'+money(x.requested_amount)+'</td><td>'+money(Number(x.requested_amount)-x.remaining)+'</td><td>'+money(x.remaining)+'</td></tr>').join('');
   $('pageContent').innerHTML=head('داشبورد پزشک','گزارش مالی و مطالبات مربوط به درمان‌های خودتان.')+
    '<div class="dash-statline"><div class="stat"><small>درآمد سهم شما</small><strong>'+money(total)+'</strong><em>بر اساس مبالغ وصول‌شده</em></div><div class="stat"><small>طلب باز از بیمه‌ها</small><strong>'+money(due)+'</strong><em>'+faNum(open.length)+' مطالبه باز</em></div><div class="stat"><small>درمان‌های شما</small><strong>'+faNum(ts.length)+'</strong><em>درمان تخصیص‌یافته</em></div></div>'+
@@ -327,8 +326,7 @@ async function dashboard(){
  const p=results[0],d=results[1],t=results[2],inv=results[3],py=results[4].data||[],ex=results[5],claims=results[6],alloc=(results[7].data||[]).flatMap(x=>(x.allocations||[]).map(a=>({treatment_id:a.treatment_id,amount:a.amount})));
  const totalIn=py.reduce((s,x)=>s+Number(x.amount||0),0),totalEx=ex.reduce((s,x)=>s+Number(x.amount||0),0),inc={},cost={};ms.forEach(m=>{inc[m.key]=0;cost[m.key]=0});
  py.forEach(x=>{const k=dashMonthKey(x.received_at);if(keys.has(k))inc[k]+=Number(x.amount||0)});ex.forEach(x=>{const k=dashMonthKey(x.expense_date);if(keys.has(k))cost[k]+=Number(x.amount||0)});
- const paid={};alloc.forEach(a=>{paid[a.treatment_id]=(paid[a.treatment_id]||0)+Number(a.amount||0)});
- const open=claims.map(x=>Object.assign({},x,{remaining:Math.max(0,Number(x.requested_amount||0)-(paid[x.treatment_id]||0))})).filter(x=>x.remaining>0),due=open.reduce((s,x)=>s+x.remaining,0),by={};open.forEach(x=>{const n=x.insurance_company_name||'نامشخص';by[n]=(by[n]||0)+x.remaining});
+ const {open,due,by}=computeInsuranceOutstanding(claims,alloc);
  const rows=open.map(x=>'<tr><td>'+esc(x.insurance_company_name||'—')+'</td><td>'+money(x.requested_amount)+'</td><td>'+money(x.approved_amount)+'</td><td>'+money(Number(x.requested_amount)-x.remaining)+'</td><td>'+money(x.remaining)+'</td><td><span class="pill">'+esc(statusFa(x.status))+'</span></td></tr>').join('');
  $('pageContent').innerHTML=head('داشبورد مدیر','نمای کلی عملکرد مالی و مطالبات کلینیک')+
   '<div class="cards"><div class="stat"><small>تعداد بیماران</small><strong>'+faNum(p.length)+'</strong><em>پرونده ثبت‌شده</em></div><div class="stat"><small>پزشکان</small><strong>'+faNum(d.length)+'</strong><em>تعریف‌شده در سامانه</em></div><div class="stat"><small>درمان‌ها</small><strong>'+faNum(t.length)+'</strong><em>ثبت‌شده</em></div><div class="stat"><small>فاکتورهای باز</small><strong>'+faNum(inv.filter(x=>x.status!=='paid').length)+'</strong><em>نیازمند پیگیری</em></div></div>'+
