@@ -605,9 +605,17 @@ async function treatmentModal(patients,doctors,services){
  Promise.all([query('insurance_companies','id,name,franchise_percent').catch(()=>[]),query('insurance_service_rates','*').catch(()=>[])]).then(([companies,serviceRates])=>{ins=companies;rates=serviceRates;root.querySelectorAll('[name=insurer]').forEach(sel=>{const selected=sel.value;sel.innerHTML='<option value="">بدون بیمه</option>'+ins.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');sel.value=selected;});calc();}).catch(e=>console.warn('Insurance options could not be loaded:',e));
 }
 
+function invoiceStatusLabel(invoice,balance){
+ if(invoice.status==='cancelled')return 'لغوشده';
+ const patientDue=Number(balance?.patient_balance||0),insuranceDue=Number(balance?.insurance_balance||0);
+ if(patientDue>0&&insuranceDue>0)return 'مانده بیمار و بیمه';
+ if(patientDue>0)return 'مانده بدهی بیمار';
+ if(insuranceDue>0)return 'سهم بیمار تسویه · مانده بیمه';
+ return 'تسویه‌شده';
+}
 async function invoicesPage(){
  const [inv,pat,balances,ts]=await Promise.all([query('invoices','*',{order:'created_at'}),query('patients','id,full_name'),query('patient_invoice_balances','*',{order:'created_at'}),query('treatments','id,invoice_id,gross_amount,discount_amount,insurance_share_amount')]);
- const rows=inv.map(x=>{const b=balances.find(v=>v.invoice_id===x.id),lines=ts.filter(t=>t.invoice_id===x.id),gross=lines.reduce((s,t)=>s+Number(t.gross_amount||0),0),discount=lines.reduce((s,t)=>s+Number(t.discount_amount||0),0),net=lines.reduce((s,t)=>s+Number(t.gross_amount||0)-Number(t.discount_amount||0),0);return `<tr><td>${faNum(x.invoice_number)}</td><td>${esc(pat.find(p=>p.id===x.patient_id)?.full_name||'—')}</td><td>${money(net)}</td><td>${money(discount)}</td><td>${money(b?.patient_balance||0)}</td><td>${money(b?.insurance_balance||0)}</td><td><span class="pill">${statusFa(x.status)}</span></td><td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" onclick="openInvoiceReceipt('${x.id}')">رسید</button></td></tr>`}).join('');
+ const rows=inv.map(x=>{const b=balances.find(v=>v.invoice_id===x.id),lines=ts.filter(t=>t.invoice_id===x.id),gross=lines.reduce((s,t)=>s+Number(t.gross_amount||0),0),discount=lines.reduce((s,t)=>s+Number(t.discount_amount||0),0),net=lines.reduce((s,t)=>s+Number(t.gross_amount||0)-Number(t.discount_amount||0),0);return `<tr><td>${faNum(x.invoice_number)}</td><td>${esc(pat.find(p=>p.id===x.patient_id)?.full_name||'—')}</td><td>${money(net)}</td><td>${money(discount)}</td><td>${money(b?.patient_balance||0)}</td><td>${money(b?.insurance_balance||0)}</td><td><span class="pill">${invoiceStatusLabel(x,b)}</span></td><td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" onclick="openInvoiceReceipt('${x.id}')">رسید</button></td></tr>`}).join('');
  const patientDue=balances.reduce((s,x)=>s+Number(x.patient_balance||0),0);
  $('pageContent').innerHTML=head('فاکتورها','فاکتورهای چندخدمتی، مانده بدهی بیمار و مطالبات بیمه.')+panel('مانده مطالبات',`<div class="cards"><div class="stat"><small>مانده بدهی بیماران</small><strong>${money(patientDue)}</strong></div><div class="stat"><small>تعداد فاکتورهای باز</small><strong>${faNum(balances.filter(x=>Number(x.patient_balance||0)>0).length)}</strong></div></div>`)+panel('فهرست فاکتورها',table(['شماره','بیمار','مبلغ نهایی','تخفیف خدمات','مانده بیمار','مانده بیمه','وضعیت','تاریخ','رسید'],rows));
 }
