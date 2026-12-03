@@ -652,7 +652,7 @@ async function ledgerPage(){
 async function doctorPayoutModal(doctors,treatments,ledgerRows){
  const body=`<div class="formgrid">${field('doctor_id','پزشک','select',{required:true,options:doctors.map(d=>({value:d.id,label:d.full_name}))})}${field('description','توضیحات','text',{wide:true})}</div><div id="doctorPayoutRows"></div><div class="notice">فقط سهم وصول‌شده و تسویه‌نشده قابل پرداخت است. مبالغ هر خدمت را می‌توانید تغییر دهید.</div>`;
  openModal('ثبت تسویه پزشک',body,async fd=>{
-  const allocations=[...document.querySelectorAll('.payout-row')].filter(row=>row.querySelector('[name="include"]').checked).map(row=>({treatment_id:row.dataset.treatment,amount:Number(row.querySelector('[name="payout_amount"]').value)}));
+  const allocations=[...document.querySelectorAll('.payout-row')].filter(row=>row.querySelector('[name="include"]').checked).map(row=>({treatment_id:row.dataset.treatment,amount:Number(normalizeNumericText(row.querySelector('[name="payout_amount"]').value))}));
   if(!allocations.length||allocations.some(x=>!Number.isFinite(x.amount)||x.amount<=0))throw Error('حداقل یک خدمت و مبلغ معتبر برای تسویه انتخاب کنید.');
   const amount=allocations.reduce((s,x)=>s+x.amount,0);
   const r=await sb.rpc('record_doctor_payout',{p_doctor_id:fd.get('doctor_id'),p_amount:amount,p_allocations:allocations,p_description:fval(fd,'description')});
@@ -667,7 +667,7 @@ async function doctorPayoutModal(doctors,treatments,ledgerRows){
    const paid=led.reduce((s,x)=>s+Number(x.paid_to_doctor||0),0);
    return {...t,remaining:Math.max(0,collected-paid)};
   }).filter(t=>t.remaining>0);
-  $('doctorPayoutRows').innerHTML=items.length?'<div class="panel" style="padding:10px;margin-top:12px"><b>خدمات دارای سهم قابل تسویه</b>'+items.map(t=>`<label class="payout-row" data-treatment="${t.id}" style="display:grid;grid-template-columns:24px 1fr 130px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)"><input name="include" type="checkbox" checked><span>${esc(t.description||'خدمت')} · ${money(t.remaining)} تومان</span><input name="payout_amount" type="text" inputmode="decimal" data-number-input="1" data-money-input="1" min="1" max="${t.remaining}" step="1" value="${t.remaining}" style="width:100%"></label>`).join('')+'</div>':'<div class="empty">برای این پزشک سهم وصول‌شده تسویه‌نشده وجود ندارد.</div>';
+  $('doctorPayoutRows').innerHTML=items.length?'<div class="panel" style="padding:10px;margin-top:12px"><b>خدمات دارای سهم قابل تسویه</b>'+items.map(t=>`<label class="payout-row" data-treatment="${t.id}" style="display:grid;grid-template-columns:24px 1fr 130px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)"><input name="include" type="checkbox" checked><span>${esc(t.description||'خدمت')} · ${money(t.remaining)} تومان</span><input name="payout_amount" type="text" inputmode="decimal" data-number-input="1" data-money-input="1" min="1" max="${t.remaining}" step="1" value="${new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(t.remaining)}" style="width:100%"></label>`).join('')+'</div>':'<div class="empty">برای این پزشک سهم وصول‌شده تسویه‌نشده وجود ندارد.</div>';
  };
  form.doctor_id.onchange=draw;draw();
 }
