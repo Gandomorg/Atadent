@@ -139,7 +139,7 @@ const navItems=[
 const faNum = n => new Intl.NumberFormat('fa-IR').format(Number(n||0));
 const money = n => faNum(n)+' تومان';
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const dateFa = d => {if(!d)return '—';const parts=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit',useGrouping:false}).formatToParts(new Date(d));return parts.map(p=>p.type==='year'?new Intl.NumberFormat('fa-IR',{useGrouping:false}).format(Number(p.value)):p.value).join('')};
+const dateFa = d => {if(!d)return '—';const raw=String(d);const dt=/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?new Date(raw+'T12:00:00'):new Date(d);if(!Number.isFinite(dt.getTime()))return '—';const p=jParts(dt);if(!p||![p.year,p.month,p.day].every(Number.isFinite))return '—';const nf=new Intl.NumberFormat('fa-IR',{useGrouping:false});return nf.format(p.year)+'/'+nf.format(p.month).padStart(2,'۰')+'/'+nf.format(p.day).padStart(2,'۰')};
 function todayJalali(){const p=jParts(new Date());return p.year+'/'+String(p.month).padStart(2,'0')+'/'+String(p.day).padStart(2,'0')}
 function jalaliToGregorian(value){
  const normalized=String(value||'').trim().replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
