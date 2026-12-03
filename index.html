@@ -641,10 +641,10 @@ async function ledgerPage(){
   let patientCollected=0,insuranceCollected=0,paid=0;
   led.forEach(x=>{const a=allocations.find(z=>z.id===x.payment_allocation_id),p=payments.find(z=>z.id===a?.payment_id);if(p?.payer_type==='insurance')insuranceCollected+=Number(x.doctor_amount||0);else patientCollected+=Number(x.doctor_amount||0);paid+=Number(x.paid_to_doctor||0)});
   const collected=patientCollected+insuranceCollected;
-  return {doctor:d,total,patientCollected,insuranceCollected,collected,pending:Math.max(0,total-collected),paid};
+  return {doctor:d,total,patientCollected,insuranceCollected,collected,pending:Math.max(0,total-collected),paid,debt:collected-paid};
  }):[];
  const body=isManager
-  ?table(['پزشک','سهم کل از خدمات','سهم وصولی از بیمار','سهم وصولی از بیمه','مجموع سهم وصول‌شده','سهم وصول‌نشده','پرداخت‌شده به پزشک'],summaries.map(x=>'<tr><td>'+esc(x.doctor.full_name)+'</td><td>'+money(x.total)+'</td><td>'+money(x.patientCollected)+'</td><td>'+money(x.insuranceCollected)+'</td><td>'+money(x.collected)+'</td><td>'+money(x.pending)+'</td><td>'+money(x.paid)+'</td></tr>').join(''))
+  ?table(['پزشک','سهم کل از خدمات','سهم وصولی از بیمار','سهم وصولی از بیمه','مجموع سهم وصول‌شده','سهم وصول‌نشده','پرداخت‌شده به پزشک','مانده بدهی به پزشک'],summaries.map(x=>'<tr><td>'+esc(x.doctor.full_name)+'</td><td>'+money(x.total)+'</td><td>'+money(x.patientCollected)+'</td><td>'+money(x.insuranceCollected)+'</td><td>'+money(x.collected)+'</td><td>'+money(x.pending)+'</td><td>'+money(x.paid)+'</td><td>'+money(x.debt)+'</td></tr>').join(''))
   :table(['مبلغ وصول‌شده','درصد سهم','سهم وصولی پزشک','سهم کلینیک','پرداخت‌شده به پزشک','تاریخ'],rows.map(x=>'<tr><td>'+money(x.received_amount)+'</td><td>'+faNum(x.share_percent)+'٪</td><td>'+money(x.doctor_amount)+'</td><td>'+money(x.clinic_amount)+'</td><td>'+money(x.paid_to_doctor)+'</td><td>'+dateFa(x.created_at)+'</td></tr>').join(''));
  $('pageContent').innerHTML=head('دفتر سهم پزشکان',isManager?'سهم کل از خدمات ثبت‌شده محاسبه می‌شود؛ سهم وصولی بیمار و بیمه جداگانه و بر اساس مبالغ واقعاً دریافت‌شده است.':'سهم وصول‌شده شما از مبالغی که واقعاً دریافت شده‌اند.',isManager?`<button class="btn" id="addDoctorPayout">＋ ثبت تسویه پزشک</button>`:'')+panel('خلاصه سهم پزشکان',body);
  if(isManager)$('addDoctorPayout').onclick=()=>doctorPayoutModal(docs,treatments,rows);
