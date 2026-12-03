@@ -108,6 +108,7 @@ main{padding:24px;max-width:1500px;width:100%;margin:auto}.pagehead{display:flex
  <div class="layout">
   <aside class="sidebar" id="sideNav"></aside>
   <main>
+   <div id="syncStatus" class="sync-status" role="status" aria-live="polite">آماده</div>
    <div id="pageContent"></div>
   </main>
  </div>
@@ -295,9 +296,29 @@ function openJalaliPicker(input){
 function shiftJalaliPicker(delta){activeJalaliMonth+=delta;if(activeJalaliMonth<1){activeJalaliMonth=12;activeJalaliYear--}else if(activeJalaliMonth>12){activeJalaliMonth=1;activeJalaliYear++}renderJalaliPicker()}
 function field(name,label,type='text',opts={}){let req=opts.required?'required':'';let val=opts.value??'';if(type==='number'){const isMoney=/مبلغ|amount|gross|discount|claim|net|payout/i.test(name+' '+label);return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><input name="${name}" type="text" inputmode="decimal" data-number-input="1" ${isMoney?'data-money-input="1"':''} value="${esc(val)}" ${req} ${opts.step?'step="'+opts.step+'"':''} ${opts.min!==undefined?'min="'+opts.min+'"':''} ${opts.max!==undefined?'max="'+opts.max+'"':''} placeholder="${esc(opts.placeholder||'')}"></div>`}if(type==='jalali')return `<div class="field jalali-field ${opts.wide?'wide':''}"><label>${label} (شمسی)</label><div class="jalali-input-wrap"><input name="${name}" type="text" inputmode="none" autocomplete="off" placeholder="انتخاب تاریخ" value="${esc(val||todayJalali())}" readonly ${req}><button type="button" class="btn secondary jalali-picker-btn" aria-label="باز کردن تقویم شمسی" title="انتخاب از تقویم">▦</button></div></div>`;if(type==='select')return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><select name="${name}" ${req}>${(opts.options||[]).map(o=>`<option value="${esc(o.value)}" ${String(o.value)===String(val)?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;if(type==='textarea')return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><textarea name="${name}" ${req}>${esc(val)}</textarea></div>`;return `<div class="field ${opts.wide?'wide':''}"><label>${label}</label><input name="${name}" type="${type}" value="${esc(val)}" ${req} ${opts.step?'step="'+opts.step+'"':''} ${opts.min!==undefined?'min="'+opts.min+'"':''} placeholder="${esc(opts.placeholder||'')}"></div>`}
 function fval(fd,k){const v=fd.get(k);return v===''?null:v}
+const pageDomCache=Object.create(null);
+let pageLoadToken=0;
+function setSyncStatus(state,message){
+ const el=$('syncStatus');if(!el)return;
+ el.className='sync-status '+(state==='loading'?'is-loading':state==='ready'?'is-ready':'is-error');
+ el.textContent=message;
+}
 async function go(page){
  const allowed=navItems.some(x=>x[0]===page&&x[3].includes(profile?.role));if(!allowed)page=profile?.role==='doctor'?'patients':'dashboard';
- currentPage=page;renderNav();const root=$('pageContent');root.innerHTML='<div class="panel">در حال دریافت اطلاعات…</div>';
+ const root=$('pageContent'),previous=currentPage,token=++pageLoadToken;
+ if(previous&&previous!==page&&root.childNodes.length&&!root.querySelector('.page-loading')){
+  const fragment=document.createDocumentFragment();
+  while(root.firstChild)fragment.appendChild(root.firstChild);
+  pageDomCache[previous]=fragment;
+ }
+ currentPage=page;renderNav();
+ if(pageDomCache[page]){
+  root.replaceChildren(pageDomCache[page]);
+  delete pageDomCache[page];
+ }else if(!root.childNodes.length){
+  root.innerHTML='<div class="panel page-loading">در حال دریافت اطلاعات…</div>';
+ }
+ setSyncStatus('loading','در حال به‌روزرسانی…');
  try{
   if(page==='dashboard')await dashboard();
   else if(page==='patients')await patientsPage();
@@ -311,8 +332,14 @@ async function go(page){
   else if(page==='expenses')await expensesPage();
   else if(page==='ledger')await ledgerPage();
   else if(page==='users')await usersPage();
-  renderNav();
- }catch(e){root.innerHTML=head('خطا در بارگذاری','')+`<div class="notice">${esc(friendlyError(e))}</div><button class="btn" onclick="go('${page}')">تلاش دوباره</button>`;renderNav()}
+  if(token===pageLoadToken&&currentPage===page){setSyncStatus('ready','به هنگام ✓');renderNav()}
+ }catch(e){
+  if(token===pageLoadToken&&currentPage===page){
+   root.innerHTML=head('خطا در بارگذاری','')+`<div class="notice">${esc(friendlyError(e))}</div><button class="btn" onclick="go('${page}')">تلاش دوباره</button>`;
+   setSyncStatus('error','به‌روزرسانی ناموفق');
+   renderNav();
+  }
+ }
 }
 const JMONTHS=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 const jFmt=new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric'});
@@ -594,7 +621,15 @@ async function openInvoiceReceipt(invoiceId){
  $('saveModal').onclick=()=>$('modalRoot').innerHTML='';
  $('receiptScope').onchange=()=>document.querySelectorAll('[data-receipt-row]').forEach(label=>{const t=patientTreatments.find(x=>x.id===label.dataset.receiptRow);label.style.display=$('receiptScope').value==='history'||t.invoice_id===invoiceId?'flex':'none';label.querySelector('input').checked=$('receiptScope').value==='history'||t.invoice_id===invoiceId});
  const selected=()=>[...document.querySelectorAll('[name=receiptItem]:checked')].map(c=>patientTreatments.find(t=>t.id===c.value)).filter(Boolean);
- const html=items=>{const gross=items.reduce((a,t)=>a+Number(t.gross_amount),0),discount=items.reduce((a,t)=>a+Number(t.discount_amount),0);return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>رسید آتادنت</title><style>body{font-family:Tahoma,Arial;padding:28px;color:#18332f}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:22px}th,td{border:1px solid #aaa;padding:8px;text-align:right}.total{font-weight:bold}</style><h2>رسید خدمات درمانی آتادنت</h2><p>بیمار: ${esc(patient?.full_name||'')} · کد ملی: ${esc(patient?.national_code||'—')} · تلفن: ${esc(patient?.phone||'—')}</p><table><thead><tr><th>شماره فاکتور</th><th>تاریخ</th><th>خدمت</th><th>پزشک</th><th>مبلغ اولیه</th><th>درصد تخفیف</th><th>تخفیف</th><th>نهایی</th></tr></thead><tbody>${items.map(t=>`<tr><td>${faNum(patientInv.find(x=>x.id===t.invoice_id)?.invoice_number||0)}</td><td>${dateFa(t.treatment_date)}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||'—')}</td><td>${esc(doctors.find(d=>d.id===t.doctor_id)?.full_name||'—')}</td><td>${money(t.gross_amount)}</td><td>${faNum(t.discount_percent||0)}٪</td><td>${money(t.discount_amount)}</td><td>${money(Number(t.gross_amount)-Number(t.discount_amount))}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="4">جمع کل</td><td>${money(gross)}</td><td></td><td>${money(discount)}</td><td>${money(gross-discount)}</td></tr></tfoot></table></html>`};
+ const html=items=>{const gross=items.reduce((a,t)=>a+Number(t.gross_amount),0),discount=items.reduce((a,t)=>a+Number(t.discount_amount),0);return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>رسید آتادنت</title><style>body{font-family:Tahoma,Arial;padding:28px;color:#18332f}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:22px}th,td{border:1px solid #aaa;padding:8px;text-align:right}.total{font-weight:bold}
+.sync-status{display:flex;align-items:center;gap:7px;width:max-content;max-width:100%;margin:0 0 12px auto;padding:6px 11px;border:1px solid var(--line,#dce5df);border-radius:999px;background:var(--surface,#fff);color:var(--muted,#66756d);font-size:12px;line-height:1.5}
+.sync-status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.sync-status.is-loading{color:#a66b12;background:#fff9e9;border-color:#f0dfb8}
+.sync-status.is-loading::before{background:#d99a28;box-shadow:0 0 0 3px #d99a2822;animation:syncPulse 1.2s ease-in-out infinite}
+.sync-status.is-ready{color:#16834b;background:#effaf3;border-color:#ccebd7}
+.sync-status.is-error{color:#b54747;background:#fff3f2;border-color:#f1d0cd}
+@keyframes syncPulse{50%{opacity:.35}}
+</style><h2>رسید خدمات درمانی آتادنت</h2><p>بیمار: ${esc(patient?.full_name||'')} · کد ملی: ${esc(patient?.national_code||'—')} · تلفن: ${esc(patient?.phone||'—')}</p><table><thead><tr><th>شماره فاکتور</th><th>تاریخ</th><th>خدمت</th><th>پزشک</th><th>مبلغ اولیه</th><th>درصد تخفیف</th><th>تخفیف</th><th>نهایی</th></tr></thead><tbody>${items.map(t=>`<tr><td>${faNum(patientInv.find(x=>x.id===t.invoice_id)?.invoice_number||0)}</td><td>${dateFa(t.treatment_date)}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||'—')}</td><td>${esc(doctors.find(d=>d.id===t.doctor_id)?.full_name||'—')}</td><td>${money(t.gross_amount)}</td><td>${faNum(t.discount_percent||0)}٪</td><td>${money(t.discount_amount)}</td><td>${money(Number(t.gross_amount)-Number(t.discount_amount))}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="4">جمع کل</td><td>${money(gross)}</td><td></td><td>${money(discount)}</td><td>${money(gross-discount)}</td></tr></tfoot></table></html>`};
  const actions=document.createElement('div');actions.className='actions';actions.innerHTML='<button type="button" class="btn secondary" id="receiptWord">خروجی Word</button><button type="button" class="btn" id="receiptPdf">چاپ / ذخیره PDF</button>';$('modalForm').insertBefore(actions,$('modalMsg'));
  $('receiptWord').onclick=()=>{const items=selected();if(!items.length)return alert('حداقل یک خدمت را انتخاب کنید.');const blob=new Blob(['\ufeff',html(items)],{type:'application/msword'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Atadent-receipt.doc';a.click();URL.revokeObjectURL(url)};
  $('receiptPdf').onclick=()=>{const items=selected();if(!items.length)return alert('حداقل یک خدمت را انتخاب کنید.');const w=window.open('','_blank');if(!w)return alert('اجازه بازشدن پنجره چاپ را بدهید.');w.document.write(html(items));w.document.close();w.focus();w.print()};
