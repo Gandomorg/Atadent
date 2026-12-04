@@ -428,7 +428,7 @@ async function treatmentModal(patients,doctors,services){
    service_id:x.service_id,doctor_id:x.doctor_id,description:x.description,
    gross_amount:x.gross,discount_amount:x.discount,discount_percent:x.percent,
    insurance_company_id:x.insurer,insurance_requested_amount:x.claim,
-   insurance_approved_amount:x.claim
+   insurance_approved_amount:0
   }));
   const paymentMode=fd.get('payment_mode');
   const r=await sb.rpc('create_clinic_invoice_with_payment',{
