@@ -730,7 +730,7 @@ async function backupPage(){
    const pays=d.payments.filter(x=>inRange(x.received_at)),expenses=d.clinic_expenses.filter(x=>inRange(x.expense_date));
    const claims=d.insurance_claims.filter(x=>inRange(x.created_at)),ledger=d.doctor_ledger.filter(x=>inRange(x.created_at));
    const appointments=d.appointments.filter(x=>inRange(x.appointment_at)),installments=d.invoice_installments.filter(x=>inRange(x.due_date));
-   const fmtDate=x=>x?String(x).slice(0,10):'',sheets=[];
+   const fmtDate=x=>x?dateFa(x):'',sheets=[];
    const add=(name,rows)=>sheets.push([name,rows]);
    add('بیماران',patients.map(x=>({'نام بیمار':x.full_name,'کد ملی':x.national_code,'تلفن':x.phone,'جنسیت':x.gender,'بیمه اصلی':iMap.get(x.primary_insurance_id)?.name||'','بیمه تکمیلی':iMap.get(x.supplementary_insurance_id)?.name||'','سوابق پزشکی':x.medical_history,'یادداشت':x.notes,'تاریخ ثبت':fmtDate(x.created_at)})));
    add('پزشکان',doctors.map(x=>({'نام پزشک':x.full_name,'تخصص':x.specialty,'تلفن':x.phone,'درصد سهم':Number(x.share_percent||0),'وضعیت':x.is_active?'فعال':'غیرفعال'})));
@@ -758,7 +758,7 @@ async function backupPage(){
    add('عملکرد پزشکان',performance);
    add('هزینه‌ها',expenses.map(x=>({'تاریخ':fmtDate(x.expense_date),'عنوان':x.title,'دسته‌بندی':x.category||'','مبلغ (تومان)':Number(x.amount||0),'توضیحات':x.description||''})));
    add('اقساط',installments.map(x=>({'تاریخ سررسید':fmtDate(x.due_date),'شماره فاکتور':invoiceMap.get(x.invoice_id)?.invoice_number||'','بیمار':pMap.get(invoiceMap.get(x.invoice_id)?.patient_id)?.full_name||'','مبلغ قسط':Number(x.amount||0),'توضیحات':x.description||''})));
-   add('نوبت‌ها',appointments.map(x=>({'تاریخ و ساعت':x.appointment_at||'','بیمار':pMap.get(x.patient_id)?.full_name||'','پزشک':dMap.get(x.doctor_id)?.full_name||'','مدت (دقیقه)':Number(x.duration_minutes||0),'وضعیت':x.status,'یادداشت':x.notes||''})));
+   add('نوبت‌ها',appointments.map(x=>({'تاریخ و ساعت':x.appointment_at?(dateFa(x.appointment_at)+' '+String(x.appointment_at).slice(11,16)):'','بیمار':pMap.get(x.patient_id)?.full_name||'','پزشک':dMap.get(x.doctor_id)?.full_name||'','مدت (دقیقه)':Number(x.duration_minutes||0),'وضعیت':x.status,'یادداشت':x.notes||''})));
    const totalReceipts=pays.filter(x=>x.transaction_type==='receipt').reduce((s,x)=>s+Number(x.amount||0),0);
    const doctorShare=ledger.reduce((s,x)=>s+Number(x.doctor_amount||0),0),clinicShare=ledger.reduce((s,x)=>s+Number(x.clinic_amount||0),0),totalExpenses=expenses.reduce((s,x)=>s+Number(x.amount||0),0);
    add('سود عملیاتی',[{'شرح':'مجموع دریافت‌های ثبت‌شده','مبلغ (تومان)':totalReceipts},{'شرح':'سهم وصول‌شده پزشکان','مبلغ (تومان)':doctorShare},{'شرح':'درآمد کلینیک پس از سهم پزشکان','مبلغ (تومان)':clinicShare},{'شرح':'هزینه‌های ثبت‌شده','مبلغ (تومان)':totalExpenses},{'شرح':'مانده عملیاتی پس از هزینه‌ها (بدون مالیات)','مبلغ (تومان)':clinicShare-totalExpenses}]);
