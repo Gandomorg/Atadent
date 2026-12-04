@@ -20,9 +20,10 @@ const navItems=[
  ['insurance','shield-check','بیمه‌ها',['manager','receptionist'],'مالی'],
  ['expenses','wallet','هزینه‌ها',['manager'],'مالی'],
  ['ledger','scale','سهم پزشکان',['manager'],'مالی'],
- ['users','user-cog','کاربران',['manager'],'مدیریت']
+ ['users','user-cog','کاربران',['manager'],'مدیریت'],
+ ['backup','download','پشتیبان و اکسل',['manager'],'مدیریت']
 ];
-const navIcon=name=>{const paths={dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',stethoscope:'<path d="M6 3v5a4 4 0 0 0 8 0V3M4 3h4m4 0h4"/><path d="M10 12v2a5 5 0 0 0 10 0v-1"/><circle cx="20" cy="10" r="2"/>', 'plus-square':'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>','clipboard-list':'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3"/>',calendar:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18"/>',receipt:'<path d="M4 2h16v20l-4-2-4 2-4-2-4 2zM8 8h8M8 12h8M8 16h4"/>','calendar-clock':'<rect x="3" y="4" width="14" height="17" rx="2"/><path d="M7 2v4m6-4v4M3 9h14"/><circle cx="18" cy="17" r="4"/><path d="M18 15v2l1 1"/>','shield-check':'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/>',wallet:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 8h18M16 14h2"/><path d="M3 5l2-3h14"/>',scale:'<path d="M12 3v18M5 6h14M4 6l-3 7h6zM20 6l-3 7h6zM7 21h10"/>','user-cog':'<circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2"/><path d="m19 8 1 1 2-.3v2.6l-2 .4-1 1.7 1 1.7-2.2 1.3-1.3-1.5h-2l-1.3 1.5-2.2-1.3 1-1.7-1-1.7-2-.4V8.7l2-.3 1-1.7-1-1.7L13 3.7l1.3 1.5h2l1.3-1.5 2.2 1.3z"/>'};return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(paths[name]||paths.dashboard)+'</svg>'};
+const navIcon=name=>{const paths={dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',stethoscope:'<path d="M6 3v5a4 4 0 0 0 8 0V3M4 3h4m4 0h4"/><path d="M10 12v2a5 5 0 0 0 10 0v-1"/><circle cx="20" cy="10" r="2"/>', 'plus-square':'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>','clipboard-list':'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3"/>',calendar:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18"/>',receipt:'<path d="M4 2h16v20l-4-2-4 2-4-2-4 2zM8 8h8M8 12h8M8 16h4"/>','calendar-clock':'<rect x="3" y="4" width="14" height="17" rx="2"/><path d="M7 2v4m6-4v4M3 9h14"/><circle cx="18" cy="17" r="4"/><path d="M18 15v2l1 1"/>','shield-check':'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/><path d="m9 12 2 2 4-4"/>',wallet:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 8h18M16 14h2"/><path d="M3 5l2-3h14"/>',scale:'<path d="M12 3v18M5 6h14M4 6l-3 7h6zM20 6l-3 7h6zM7 21h10"/>','user-cog':'<circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2"/><path d="m19 8 1 1 2-.3v2.6l-2 .4-1 1.7 1 1.7-2.2 1.3-1.3-1.5h-2l-1.3 1.5-2.2-1.3 1-1.7-1-1.7-2-.4V8.7l2-.3 1-1.7-1-1.7L13 3.7l1.3 1.5h2l1.3-1.5 2.2 1.3z"/>','download':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>'};return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(paths[name]||paths.dashboard)+'</svg>'};
 const faNum = n => new Intl.NumberFormat('fa-IR').format(Number(n||0));
 const money = n => faNum(n)+' تومان';
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -218,6 +219,7 @@ async function go(page){
   else if(page==='expenses')await expensesPage();
   else if(page==='ledger')await ledgerPage();
   else if(page==='users')await usersPage();
+  else if(page==='backup')await backupPage();
   if(token===pageLoadToken&&currentPage===page){setSyncStatus('ready','به هنگام ✓');renderNav()}
  }catch(e){
   if(token===pageLoadToken&&currentPage===page){
@@ -649,6 +651,117 @@ async function doctorPayoutModal(doctors,treatments,ledgerRows){
  };
  form.doctor_id.onchange=draw;draw();
 }
+
+const ATADENT_BACKUP_TABLES=['profiles','doctors','insurance_companies','services','patients','invoices','treatments','payments','invoice_installments','appointments','insurance_service_rates','clinic_expenses','audit_logs'];
+async function readAllRows(tableName){
+ const all=[];let start=0,chunk=1000;
+ while(true){const {data,error}=await sb.from(tableName).select('*').range(start,start+chunk-1);if(error)throw error;const rows=data||[];all.push(...rows);if(rows.length<chunk)break;start+=chunk;}
+ return all;
+}
+function downloadAtadentFile(content,fileName,mime){
+ const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function backupStatus(message,type=''){const el=$('backupStatus');if(el){el.textContent=message;el.className='notice '+(type||'')}}
+async function backupPage(){
+ $('pageContent').innerHTML=head('پشتیبان‌گیری و خروجی اکسل','دریافت نسخه پشتیبان قابل‌بازیابی و گزارش‌های مدیریتی در قالب Excel.')+
+ '<div class="grid2">'+
+ panel('پشتیبان‌گیری کامل','<p>از همه جدول‌های اصلی کلینیک یک فایل JSON تهیه می‌شود. این فایل برای بازیابی اطلاعات در آتادنت است.</p><button class="btn" id="createBackup">↓ دریافت نسخه پشتیبان</button><p class="muted" style="font-size:11px">پیشنهاد: فایل پشتیبان را در گوشی و یک محل امن دیگر نگهداری کنید.</p>')+
+ panel('بازیابی اطلاعات','<p>فایل پشتیبان قبلی آتادنت را انتخاب کنید تا اطلاعات آن با اطلاعات فعلی ادغام شود.</p><input id="backupFile" type="file" accept=".json,application/json" class="hidden"><button class="btn secondary" id="chooseBackup">↑ انتخاب فایل پشتیبان</button><p class="muted" style="font-size:11px">رکوردهای هم‌شناسه به‌روزرسانی می‌شوند؛ اطلاعات فعلیِ خارج از فایل حذف نمی‌شوند.</p>')+
+ '</div>'+
+ panel('خروجی گزارش‌های اکسل','<div class="formgrid"><div class="field"><label for="reportFrom">از تاریخ (اختیاری)</label><input id="reportFrom" type="date"></div><div class="field"><label for="reportTo">تا تاریخ (اختیاری)</label><input id="reportTo" type="date"></div></div><button class="btn" id="createExcel">↓ دریافت فایل Excel گزارش‌ها</button><p class="muted" style="font-size:11px">گزارش‌ها شامل بیماران، پزشکان، درمان‌ها، فاکتورها، دریافت‌ها، بدهکاران، مطالبات بیمه، حساب و عملکرد پزشکان، هزینه‌ها و سود عملیاتی است.</p>')+
+ '<div id="backupStatus" class="notice">پشتیبان‌گیری و خروجی اکسل فقط برای مدیر کلینیک فعال است.</div>'+
+ '<div class="notice">فایل پشتیبان شامل اطلاعات سامانه است؛ رمز عبور کاربران در آن قرار نمی‌گیرد. بازیابی، داده‌های دارای شناسه یکسان را جایگزین می‌کند و رکوردهای دیگر را حذف نمی‌کند.</div>';
+ $('createBackup').onclick=async()=>{
+  const btn=$('createBackup');btn.disabled=true;backupStatus('در حال جمع‌آوری اطلاعات…');
+  try{
+   const entries=await Promise.all(ATADENT_BACKUP_TABLES.map(async name=>[name,await readAllRows(name)]));
+   const payload={app:'Atadent',format:'atadent-json-backup',version:1,created_at:new Date().toISOString(),tables:ATADENT_BACKUP_TABLES,data:Object.fromEntries(entries)};
+   downloadAtadentFile(JSON.stringify(payload,null,2),'Atadent-Backup-'+new Date().toISOString().slice(0,10)+'.json','application/json;charset=utf-8');
+   backupStatus('نسخه پشتیبان با موفقیت آماده و دانلود شد.','ok');
+  }catch(e){backupStatus('تهیه پشتیبان ناموفق بود: '+friendlyError(e),'error')}
+  finally{btn.disabled=false}
+ };
+ $('chooseBackup').onclick=()=>$('backupFile').click();
+ $('backupFile').onchange=async e=>{
+  const file=e.target.files&&e.target.files[0];if(!file)return;
+  if(file.size>50*1024*1024){backupStatus('حجم فایل بیشتر از ۵۰ مگابایت است.','error');e.target.value='';return}
+  try{
+   const backup=JSON.parse(await file.text());
+   if(backup.app!=='Atadent'||backup.format!=='atadent-json-backup'||!backup.data||ATADENT_BACKUP_TABLES.some(t=>!Array.isArray(backup.data[t])))throw new Error('این فایل، نسخه پشتیبان معتبر آتادنت نیست یا همه جدول‌های لازم را ندارد.');
+   const total=ATADENT_BACKUP_TABLES.reduce((n,t)=>n+backup.data[t].length,0);
+   if(!confirm('فایل انتخاب‌شده شامل '+faNum(total)+' رکورد است.\\n\\nرکوردهای هم‌شناسه در اطلاعات فعلی جایگزین می‌شوند. رکوردهای اضافه حذف نمی‌شوند.\\n\\nقبل از ادامه، از اطلاعات فعلی هم پشتیبان بگیرید. بازیابی انجام شود؟'))return;
+   const btn=$('chooseBackup');btn.disabled=true;backupStatus('در حال بازیابی اطلاعات؛ صفحه را نبندید…');
+   const {data,error}=await sb.rpc('restore_atadent_backup',{p_backup:backup});if(error)throw error;
+   cache={};Object.keys(pageDomCache).forEach(k=>delete pageDomCache[k]);
+   backupStatus(data&&data.message?data.message:'بازیابی انجام شد. صفحه را تازه‌سازی کنید.','ok');
+   alert('بازیابی اطلاعات انجام شد. برای مشاهده همه تغییرات، صفحه را تازه‌سازی کنید.');
+  }catch(err){backupStatus('بازیابی ناموفق بود: '+friendlyError(err),'error')}
+  finally{const b=$('chooseBackup');if(b)b.disabled=false;e.target.value=''}
+ };
+ $('createExcel').onclick=async()=>{
+  const btn=$('createExcel');btn.disabled=true;backupStatus('در حال آماده‌سازی گزارش‌های اکسل…');
+  try{
+   if(!window.XLSX)throw new Error('کتابخانه ساخت Excel بارگذاری نشده است. اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.');
+   const names=['patients','doctors','services','insurance_companies','treatments','invoices','payments','clinic_expenses','invoice_installments','appointments','patient_invoice_balances','insurance_claims','doctor_ledger','payment_allocations'];
+   const entries=await Promise.all(names.map(async n=>[n,await readAllRows(n)]));
+   const d=Object.fromEntries(entries),from=$('reportFrom').value,to=$('reportTo').value;
+   if(from&&to&&from>to)throw new Error('تاریخ شروع نباید بعد از تاریخ پایان باشد.');
+   const inRange=value=>{if(!from&&!to)return true;const day=String(value||'').slice(0,10);return !!day&&(!from||day>=from)&&(!to||day<=to)};
+   const patients=d.patients,doctors=d.doctors,services=d.services,insurers=d.insurance_companies;
+   const pMap=new Map(patients.map(x=>[x.id,x])),dMap=new Map(doctors.map(x=>[x.id,x])),sMap=new Map(services.map(x=>[x.id,x])),iMap=new Map(insurers.map(x=>[x.id,x]));
+   const invoiceMap=new Map(d.invoices.map(x=>[x.id,x])),treatmentMap=new Map(d.treatments.map(x=>[x.id,x]));
+   const ts=d.treatments.filter(x=>inRange(x.treatment_date)),invBalances=d.patient_invoice_balances.filter(x=>inRange(x.created_at));
+   const pays=d.payments.filter(x=>inRange(x.received_at)),expenses=d.clinic_expenses.filter(x=>inRange(x.expense_date));
+   const claims=d.insurance_claims.filter(x=>inRange(x.created_at)),ledger=d.doctor_ledger.filter(x=>inRange(x.created_at));
+   const appointments=d.appointments.filter(x=>inRange(x.appointment_at)),installments=d.invoice_installments.filter(x=>inRange(x.due_date));
+   const fmtDate=x=>x?String(x).slice(0,10):'',sheets=[];
+   const add=(name,rows)=>sheets.push([name,rows]);
+   add('بیماران',patients.map(x=>({'نام بیمار':x.full_name,'کد ملی':x.national_code,'تلفن':x.phone,'جنسیت':x.gender,'بیمه اصلی':iMap.get(x.primary_insurance_id)?.name||'','بیمه تکمیلی':iMap.get(x.supplementary_insurance_id)?.name||'','سوابق پزشکی':x.medical_history,'یادداشت':x.notes,'تاریخ ثبت':fmtDate(x.created_at)})));
+   add('پزشکان',doctors.map(x=>({'نام پزشک':x.full_name,'تخصص':x.specialty,'تلفن':x.phone,'درصد سهم':Number(x.share_percent||0),'وضعیت':x.is_active?'فعال':'غیرفعال'})));
+   add('خدمات',services.map(x=>({'عنوان خدمت':x.title,'شرح':x.description,'قیمت پیش‌فرض (تومان)':Number(x.default_price||0),'وضعیت':x.is_active?'فعال':'غیرفعال'})));
+   const treatmentRows=ts.map(x=>({'تاریخ':fmtDate(x.treatment_date),'شماره فاکتور':x.invoice_number||invoiceMap.get(x.invoice_id)?.invoice_number||'','بیمار':pMap.get(x.patient_id)?.full_name||'','پزشک':dMap.get(x.doctor_id)?.full_name||'','خدمت':sMap.get(x.service_id)?.title||x.description||'','مبلغ ناخالص':Number(x.gross_amount||0),'تخفیف':Number(x.discount_amount||0),'مبلغ خالص':Number(x.gross_amount||0)-Number(x.discount_amount||0),'درصد سهم پزشک':Number(x.doctor_share_percent||0),'سهم پزشک':Number(x.doctor_share_total_amount||0),'مانده بیمار':Number(x.patient_balance||0),'وضعیت پرداخت':x.payment_status||'','بیمه':iMap.get(x.insurance_company_id)?.name||'','مطالبه بیمه':Number(x.insurance_requested_amount||0),'وضعیت مطالبه':x.insurance_claim_status||''}));
+   add('درمان‌ها',treatmentRows);
+   const invoiceRows=invBalances.map(x=>({'شماره فاکتور':x.invoice_number,'تاریخ':fmtDate(x.created_at),'بیمار':x.patient_name,'شرح':invoiceMap.get(x.invoice_id)?.description||'','مبلغ خالص':Number(x.net_total||0),'سهم بیمه':Number(x.insurance_expected||0),'پرداخت بیمار':Number(x.patient_paid||0),'دریافت بیمه':Number(x.insurance_paid||0),'مانده بیمار':Number(x.patient_balance||0),'مانده بیمه':Number(x.insurance_balance||0),'کل مانده':Number(x.total_outstanding||0),'وضعیت':x.status}));
+   add('فاکتورها',invoiceRows);
+   const paymentRows=pays.map(x=>({'تاریخ دریافت':fmtDate(x.received_at),'نوع تراکنش':x.transaction_type==='doctor_payout'?'پرداخت به پزشک':'دریافت','پرداخت‌کننده':x.payer_type==='insurance'?'بیمه':x.payer_type==='patient'?'بیمار':'—','بیمار':pMap.get(x.patient_id)?.full_name||'','بیمه':iMap.get(x.insurance_company_id)?.name||'','پزشک':dMap.get(x.doctor_id)?.full_name||'','شماره فاکتور':invoiceMap.get(x.invoice_id)?.invoice_number||'','مبلغ (تومان)':Number(x.amount||0),'شماره پیگیری':x.reference_number||'','توضیحات':x.description||''}));
+   add('دریافت‌ها',paymentRows);
+   add('بدهکاران',invBalances.filter(x=>Number(x.patient_balance||0)>0).map(x=>({'بیمار':x.patient_name,'شماره فاکتور':x.invoice_number,'تاریخ':fmtDate(x.created_at),'مبلغ فاکتور':Number(x.net_total||0),'پرداخت‌شده':Number(x.patient_paid||0),'مانده بدهی':Number(x.patient_balance||0)})));
+   const payMap=new Map(pays.map(x=>[x.id,x])),paidByTreatment={};
+   d.payment_allocations.forEach(a=>{const pay=payMap.get(a.payment_id);if(pay&&pay.payer_type==='insurance'&&pay.transaction_type==='receipt')paidByTreatment[a.treatment_id]=(paidByTreatment[a.treatment_id]||0)+Number(a.amount||0)});
+   const claimRows=claims.map(x=>{const t=treatmentMap.get(x.treatment_id),paid=paidByTreatment[x.treatment_id]||0;return {'بیمه':x.insurance_company_name||iMap.get(x.insurance_company_id)?.name||'','بیمار':pMap.get(t?.patient_id)?.full_name||'','پزشک':dMap.get(t?.doctor_id)?.full_name||'','شرح درمان':t?.description||sMap.get(t?.service_id)?.title||'','مبلغ درخواستی':Number(x.requested_amount||0),'مبلغ تأییدشده':Number(x.approved_amount||0),'وصول‌شده':paid,'مانده مطالبه':Math.max(0,Number(x.requested_amount||0)-paid),'وضعیت':x.status,'تاریخ ثبت':fmtDate(x.created_at)}});
+   add('مطالبات بیمه',claimRows);
+   const ledgerRows=ledger.map(x=>({'تاریخ':fmtDate(x.created_at),'پزشک':dMap.get(x.doctor_id)?.full_name||'','بیمار':pMap.get(treatmentMap.get(x.treatment_id)?.patient_id)?.full_name||'','شرح درمان':treatmentMap.get(x.treatment_id)?.description||'','مبلغ وصولی مبنا':Number(x.received_amount||0),'درصد سهم':Number(x.share_percent||0),'سهم پزشک':Number(x.doctor_amount||0),'سهم کلینیک':Number(x.clinic_amount||0),'پرداخت‌شده به پزشک':Number(x.paid_to_doctor||0)}));
+   add('حساب پزشکان',ledgerRows);
+   const performance=doctors.map(doc=>{
+    const docTs=ts.filter(t=>t.doctor_id===doc.id),docLed=ledger.filter(x=>x.doctor_id===doc.id);
+    const gross=docTs.reduce((s,x)=>s+Number(x.gross_amount||0)-Number(x.discount_amount||0),0);
+    const shareTotal=docTs.reduce((s,x)=>s+Number(x.doctor_share_total_amount||0),0);
+    const collected=docLed.reduce((s,x)=>s+Number(x.doctor_amount||0),0),paid=docLed.reduce((s,x)=>s+Number(x.paid_to_doctor||0),0);
+    return {'پزشک':doc.full_name,'تعداد درمان':docTs.length,'مبلغ خالص خدمات':gross,'سهم کل محاسبه‌شده':shareTotal,'سهم وصول‌شده':collected,'سهم وصول‌نشده':Math.max(0,shareTotal-collected),'پرداخت‌شده به پزشک':paid,'مانده قابل پرداخت':Math.max(0,collected-paid)};
+   });
+   add('عملکرد پزشکان',performance);
+   add('هزینه‌ها',expenses.map(x=>({'تاریخ':fmtDate(x.expense_date),'عنوان':x.title,'دسته‌بندی':x.category||'','مبلغ (تومان)':Number(x.amount||0),'توضیحات':x.description||''})));
+   add('اقساط',installments.map(x=>({'تاریخ سررسید':fmtDate(x.due_date),'شماره فاکتور':invoiceMap.get(x.invoice_id)?.invoice_number||'','بیمار':pMap.get(invoiceMap.get(x.invoice_id)?.patient_id)?.full_name||'','مبلغ قسط':Number(x.amount||0),'توضیحات':x.description||''})));
+   add('نوبت‌ها',appointments.map(x=>({'تاریخ و ساعت':x.appointment_at||'','بیمار':pMap.get(x.patient_id)?.full_name||'','پزشک':dMap.get(x.doctor_id)?.full_name||'','مدت (دقیقه)':Number(x.duration_minutes||0),'وضعیت':x.status,'یادداشت':x.notes||''})));
+   const totalReceipts=pays.filter(x=>x.transaction_type==='receipt').reduce((s,x)=>s+Number(x.amount||0),0);
+   const doctorShare=ledger.reduce((s,x)=>s+Number(x.doctor_amount||0),0),clinicShare=ledger.reduce((s,x)=>s+Number(x.clinic_amount||0),0),totalExpenses=expenses.reduce((s,x)=>s+Number(x.amount||0),0);
+   add('سود عملیاتی',[{'شرح':'مجموع دریافت‌های ثبت‌شده','مبلغ (تومان)':totalReceipts},{'شرح':'سهم وصول‌شده پزشکان','مبلغ (تومان)':doctorShare},{'شرح':'درآمد کلینیک پس از سهم پزشکان','مبلغ (تومان)':clinicShare},{'شرح':'هزینه‌های ثبت‌شده','مبلغ (تومان)':totalExpenses},{'شرح':'مانده عملیاتی پس از هزینه‌ها (بدون مالیات)','مبلغ (تومان)':clinicShare-totalExpenses}]);
+   const wb=XLSX.utils.book_new();
+   sheets.forEach(([name,rows])=>{
+    const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'نتیجه':'داده‌ای برای این بازه ثبت نشده است.'}]),ref=ws['!ref'];
+    if(ref)ws['!autofilter']={ref};
+    const keys=Object.keys(rows[0]||{'نتیجه':''});
+    ws['!cols']=keys.map(k=>({wch:Math.min(34,Math.max(14,k.length+4,...rows.slice(0,80).map(r=>String(r[k]??'').length+2)))}));
+    XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31));
+   });
+   XLSX.writeFile(wb,'Atadent-Reports-'+new Date().toISOString().slice(0,10)+'.xlsx');
+   backupStatus('فایل Excel با '+faNum(sheets.length)+' برگه گزارش آماده شد.','ok');
+  }catch(e){backupStatus('ساخت فایل Excel ناموفق بود: '+friendlyError(e),'error')}
+  finally{btn.disabled=false}
+ };
+}
+
 async function usersPage(){
  const {data:ds,error}=await sb.rpc('admin_list_users');
  if(error)throw error;
