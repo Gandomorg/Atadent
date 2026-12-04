@@ -59,6 +59,8 @@ function refreshOnlineUsers(){
   Object.values(state||{}).flat().forEach(p=>{if(p?.user_id)ids.add(String(p.user_id))});
   onlineUserIds=ids;
  }
+ const onlineCountEl=document.getElementById('onlineUserCount');
+ if(onlineCountEl)onlineCountEl.textContent=faNum(onlineUserIds.size);
  document.querySelectorAll('[data-online-user]').forEach(el=>{
   const online=onlineUserIds.has(el.dataset.onlineUser);
   el.innerHTML=online?'<span class="pill" style="background:#e6f2ef;color:#17645b">آنلاین</span>':'<span class="pill" style="background:#f1f2f4;color:#667085">آفلاین</span>';
@@ -825,6 +827,7 @@ async function usersPage(){
   '<div class="cards">'+
   '<div class="stat"><small>کل کاربران</small><strong>'+faNum(users.length)+'</strong></div>'+
   '<div class="stat"><small>مدیران فعال</small><strong>'+faNum(managerCount)+'</strong></div>'+
+  '<div class="stat"><small>کاربران آنلاین</small><strong id="onlineUserCount">'+faNum(onlineUserIds.size)+'</strong></div>'+
   '<div class="stat"><small>ایمیل تأییدشده</small><strong>'+faNum(users.filter(x=>x.email_confirmed).length)+'</strong></div>'+
   '<div class="stat"><small>ایمیل تأییدنشده</small><strong>'+faNum(users.filter(x=>!x.email_confirmed).length)+'</strong></div>'+
   '</div>'+
