@@ -279,14 +279,15 @@ async function dashboard(){
 }
 async function patientsPage(){
  const isDoctor=profile.role==='doctor';
- const data=await query('patients','*',{order:'created_at'});cache.patients=data;
+ const [data,insuranceCompanies]=await Promise.all([query('patients','*',{order:'created_at'}),query('insurance_companies','id,name')]);cache.patients=data;cache.insuranceCompanies=insuranceCompanies;
  let balances=[];
  if(!isDoctor)balances=await query('patient_invoice_balances','*');
+ const insuranceName=id=>insuranceCompanies.find(i=>i.id===id)?.name||'—';
  const rows=data.map(x=>{
   const due=isDoctor?null:balances.filter(b=>b.patient_id===x.id).reduce((sum,b)=>sum+Number(b.patient_balance||0),0);
-  return `<tr data-open-patient="${x.id}" style="cursor:pointer" title="برای مشاهده سوابق درمانی انتخاب کنید"><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.national_code||'—')}</td>${isDoctor?'':`<td>${money(due)}</td>`}<td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" data-open-patient="${x.id}">پرونده</button>${isDoctor?'':` <button class="btn ghost small" data-edit-patient="${x.id}">ویرایش</button>`}</td></tr>`;
+  return `<tr data-open-patient="${x.id}" style="cursor:pointer" title="برای مشاهده سوابق درمانی انتخاب کنید"><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.national_code||'—')}</td><td>${esc(insuranceName(x.primary_insurance_id))}</td><td>${esc(insuranceName(x.supplementary_insurance_id))}</td>${isDoctor?'':`<td>${money(due)}</td>`}<td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" data-open-patient="${x.id}">پرونده</button>${isDoctor?'':` <button class="btn ghost small" data-edit-patient="${x.id}">ویرایش</button>`}</td></tr>`;
  }).join('');
- const headers=isDoctor?['نام بیمار','تلفن','کد ملی','تاریخ ثبت','پرونده']:['نام بیمار','تلفن','کد ملی','مانده بدهی','تاریخ ثبت','عملیات'];
+ const headers=isDoctor?['نام بیمار','تلفن','کد ملی','بیمه اصلی','بیمه تکمیلی','تاریخ ثبت','پرونده']:['نام بیمار','تلفن','کد ملی','بیمه اصلی','بیمه تکمیلی','مانده بدهی','تاریخ ثبت','عملیات'];
  $('pageContent').innerHTML=head('پرونده بیماران',isDoctor?'پرونده بیماران تخصیص‌یافته به شما و سوابق درمانی آن‌ها.':'پرونده، سوابق پزشکی و مانده بدهی هر بیمار.',isDoctor?'':`<button class="btn" id="addPatient">＋ بیمار جدید</button>`)+panel('فهرست بیماران',table(headers,rows),`<input class="search" id="tableSearch" placeholder="جستجوی نام، بخشی از نام، کد ملی یا تلفن…">`);
  if(!isDoctor)$('addPatient').onclick=()=>patientModal();
  const openFile=id=>{openPatientFile(id).catch(err=>{console.error('openPatientFile failed:',err);alert('خطا در باز کردن پرونده: '+friendlyError(err));});};
@@ -322,7 +323,12 @@ async function openPatientFile(id){
  }
 }
 // Function declaration is already globally available; do not wrap it and recurse.
-function patientModal(x=null){openModal(x?'ویرایش پرونده بیمار':'ثبت بیمار جدید',`<div class="formgrid">${field('full_name','نام و نام خانوادگی','text',{required:true,value:x?.full_name})}${field('phone','شماره تماس','tel',{value:x?.phone})}${field('national_code','کد ملی','text',{value:x?.national_code,attrs:'inputmode="numeric" pattern="[0-9۰-۹٠-٩]*" maxlength="10"'})}${field('gender','جنسیت','select',{value:x?.gender||'',options:[{value:'',label:'انتخاب نشده'},{value:'male',label:'مرد'},{value:'female',label:'زن'}]})}${field('medical_history','سوابق پزشکی','textarea',{value:x?.medical_history,wide:true})}${field('notes','یادداشت','textarea',{value:x?.notes,wide:true})}</div>`,async fd=>{const obj={full_name:fd.get('full_name').trim(),phone:fval(fd,'phone'),national_code:fval(fd,'national_code'),gender:fval(fd,'gender'),medical_history:fval(fd,'medical_history'),notes:fval(fd,'notes')};let r=x?await sb.from('patients').update(obj).eq('id',x.id):await sb.from('patients').insert({...obj,created_by:currentUser.id});if(r.error)throw r.error});const code=$('modalForm').elements.national_code;if(code){code.addEventListener('input',()=>{code.value=code.value.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[^0-9]/g,'').slice(0,10)});}}
+async function patientModal(x=null){
+ const insuranceCompanies=cache.insuranceCompanies||await query('insurance_companies','id,name');
+ const insuranceOptions=[{value:'',label:'بدون بیمه'},...insuranceCompanies.map(i=>({value:i.id,label:i.name}))];
+ openModal(x?'ویرایش پرونده بیمار':'ثبت بیمار جدید',`<div class="formgrid">${field('full_name','نام و نام خانوادگی','text',{required:true,value:x?.full_name})}${field('phone','شماره تماس','tel',{value:x?.phone})}${field('national_code','کد ملی','text',{value:x?.national_code,attrs:'inputmode="numeric" pattern="[0-9۰-۹٠-٩]*" maxlength="10"'})}${field('gender','جنسیت','select',{value:x?.gender||'',options:[{value:'',label:'انتخاب نشده'},{value:'male',label:'مرد'},{value:'female',label:'زن'}]})}${field('primary_insurance_id','بیمه اصلی','select',{value:x?.primary_insurance_id||'',options:insuranceOptions})}${field('supplementary_insurance_id','بیمه تکمیلی','select',{value:x?.supplementary_insurance_id||'',options:insuranceOptions})}${field('medical_history','سوابق پزشکی','textarea',{value:x?.medical_history,wide:true})}${field('notes','یادداشت','textarea',{value:x?.notes,wide:true})}</div>`,async fd=>{const obj={full_name:fd.get('full_name').trim(),phone:fval(fd,'phone'),national_code:fval(fd,'national_code'),gender:fval(fd,'gender'),primary_insurance_id:fval(fd,'primary_insurance_id')||null,supplementary_insurance_id:fval(fd,'supplementary_insurance_id')||null,medical_history:fval(fd,'medical_history'),notes:fval(fd,'notes')};let r=x?await sb.from('patients').update(obj).eq('id',x.id):await sb.from('patients').insert({...obj,created_by:currentUser.id});if(r.error)throw r.error});
+ const code=$('modalForm').elements.national_code;if(code){code.addEventListener('input',()=>{code.value=code.value.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[^0-9]/g,'').slice(0,10)});}
+}
 window.editPatient=id=>patientModal(cache.patients.find(x=>x.id===id));
 function bindSearch(){const s=$('tableSearch');if(s)s.oninput=()=>{const q=s.value.toLowerCase();document.querySelectorAll('tbody tr').forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none')}}
 async function doctorsPage(){
