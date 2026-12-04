@@ -8,6 +8,7 @@ let recoveryMode=/type=recovery/.test(location.hash+location.search);
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 let currentUser=null, profile=null, currentPage='dashboard', cache={};
+let presenceChannel=null, presenceUserId=null, onlineUserIds=new Set();
 const navItems=[
  ['dashboard','dashboard','داشبورد',['manager','receptionist'],'اصلی'],
  ['patients','users','بیماران',['manager','receptionist','doctor'],'بالینی'],
@@ -52,6 +53,36 @@ function friendlyError(err){
 }
 function showAuth(mode='login'){ try{Object.keys(pageDomCache).forEach(k=>delete pageDomCache[k]);cache={};pageLoadToken++;const pc=$('pageContent');if(pc)pc.replaceChildren();currentPage='dashboard'}catch(_){} $('authView').classList.remove('hidden');$('appView').classList.add('hidden');authMode(mode)}
 async function logAuthEvent(userId,action){if(!userId)return;try{const {error}=await sb.from('audit_logs').insert({user_id:userId,action,table_name:'auth',record_id:String(userId)});if(error)console.warn('ثبت رویداد ورود/خروج ناموفق بود:',error.message)}catch(e){console.warn('ثبت رویداد ورود/خروج ناموفق بود:',e)}}
+function refreshOnlineUsers(){
+ if(presenceChannel){
+  const state=presenceChannel.presenceState(),ids=new Set();
+  Object.values(state||{}).flat().forEach(p=>{if(p?.user_id)ids.add(String(p.user_id))});
+  onlineUserIds=ids;
+ }
+ document.querySelectorAll('[data-online-user]').forEach(el=>{
+  const online=onlineUserIds.has(el.dataset.onlineUser);
+  el.innerHTML=online?'<span class="pill" style="background:#e6f2ef;color:#17645b">آنلاین</span>':'<span class="pill" style="background:#f1f2f4;color:#667085">آفلاین</span>';
+ });
+}
+async function startUserPresence(user){
+ if(presenceChannel&&presenceUserId===user.id)return;
+ if(presenceChannel){const old=presenceChannel;presenceChannel=null;presenceUserId=null;await sb.removeChannel(old)}
+ presenceUserId=user.id;
+ const channel=sb.channel('atadent-online-users');
+ presenceChannel=channel;
+ channel.on('presence',{event:'sync'},refreshOnlineUsers)
+  .subscribe(async status=>{
+   if(status==='SUBSCRIBED'&&presenceChannel===channel){
+    await channel.track({user_id:user.id,full_name:profile?.full_name||'',online_at:new Date().toISOString()});
+    refreshOnlineUsers();
+   }
+  });
+}
+async function stopUserPresence(){
+ const old=presenceChannel;presenceChannel=null;presenceUserId=null;onlineUserIds=new Set();
+ if(old)await sb.removeChannel(old);
+ refreshOnlineUsers();
+}
 let authModeNow='login';
 function authMode(m){authModeNow=m;$('authTitle').textContent=m==='signup'?'ساخت حساب کاربری':m==='reset'?'بازیابی رمز عبور':'ورود به حساب';$('authSub').textContent=m==='signup'?'حساب کاربری خود را بسازید.':m==='reset'?'ایمیل حساب را وارد کنید.':'برای ادامه، اطلاعات حساب خود را وارد کنید.';$('signupName').classList.toggle('hidden',m!=='signup');$('confirmWrap').classList.toggle('hidden',m!=='signup');$('signupRole').classList.toggle('hidden',m!=='signup');$('password').closest('.field').classList.toggle('hidden',m==='reset');$('authAction').textContent=m==='signup'?'ثبت‌نام':m==='reset'?'ارسال لینک بازیابی':'ورود';$('showSignup').classList.toggle('hidden',m==='signup'||m==='reset');$('showLogin').classList.toggle('hidden',m==='login');setMsg($('authMsg'),'')}
 $('showSignup').onclick=()=>authMode('signup');$('showLogin').onclick=()=>authMode('login');$('forgotBtn').onclick=()=>authMode('reset');
@@ -80,7 +111,7 @@ async function bootSession(){
  sb.auth.onAuthStateChange((event,session)=>{
   if(event==='PASSWORD_RECOVERY'){requestPasswordRecovery();return}
   if(event==='SIGNED_IN'&&session&&!currentUser){Promise.resolve().then(()=>enterApp(session.user))}
-  if(event==='SIGNED_OUT'){currentUser=null;profile=null;recoveryMode=false;recoveryModalShown=false;showAuth()}
+  if(event==='SIGNED_OUT'){stopUserPresence().catch(e=>console.warn('قطع وضعیت آنلاین ناموفق بود:',e));currentUser=null;profile=null;recoveryMode=false;recoveryModalShown=false;showAuth()}
  });
  const {data,error}=await sb.auth.getSession();
  if(error){showAuth();setMsg($('authMsg'),'خطا در بررسی نشست کاربری: '+friendlyError(error),'error');return}
@@ -92,7 +123,7 @@ async function enterApp(user){
  const {data,error}=await sb.from('profiles').select('id,full_name,role,is_active').eq('id',user.id).maybeSingle();
  if(error){showAuth();setMsg($('authMsg'),'خطا در دریافت اطلاعات حساب: '+friendlyError(error),'error');return}
  if(!data||!data.is_active){await sb.auth.signOut();setMsg($('authMsg'),'حساب شما هنوز فعال نشده است. با مدیر کلینیک تماس بگیرید.','error');return}
- profile=data;$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('brandUserLabel').textContent=data.full_name+' · '+roleFa(data.role);renderNav();await go('dashboard');if(recoveryMode)requestPasswordRecovery()
+ profile=data;startUserPresence(user).catch(e=>console.warn('وضعیت آنلاین کاربران فعال نشد:',e));$('authView').classList.add('hidden');$('appView').classList.remove('hidden');$('brandUserLabel').textContent=data.full_name+' · '+roleFa(data.role);renderNav();await go('dashboard');if(recoveryMode)requestPasswordRecovery()
 }
 function setNewPassword(){openModal('تعیین رمز عبور جدید',`<div class="formgrid">${field('new_password','رمز عبور جدید','password',{required:true,wide:true})}${field('new_password2','تکرار رمز عبور','password',{required:true,wide:true})}</div>`,async fd=>{const p=fd.get('new_password');if(p.length<6)throw Error('رمز عبور باید حداقل ۶ کاراکتر باشد.');if(p!==fd.get('new_password2'))throw Error('تکرار رمز عبور مطابقت ندارد.');const r=await sb.auth.updateUser({password:p});if(r.error)throw r.error;recoveryMode=false;recoveryModalShown=false;setMsg($('authMsg'),'رمز عبور با موفقیت تغییر کرد.','ok')},'ذخیره رمز جدید')}
 function roleFa(r){return ({manager:'مدیر کل',receptionist:'سوپروایزر',doctor:'پزشک'})[r]||r}
@@ -785,7 +816,12 @@ async function usersPage(){
  const users=cache.profiles;
  const isSuperAdmin=(currentUser?.email||'').toLowerCase()==='meysam.adabi.1365@gmail.com';
  const managerCount=users.filter(x=>x.role==='manager'&&x.is_active).length;
- $('pageContent').innerHTML=head('مدیریت کاربران','فهرست همه ثبت‌نام‌کنندگان، وضعیت تأیید ایمیل و مدیریت نقش و دسترسی.')+
+ const {data:loginRows,error:loginError}=await sb.from('audit_logs').select('user_id,created_at').eq('table_name','auth').eq('action','login').order('created_at',{ascending:false}).limit(5000);
+ if(loginError)console.warn('دریافت آخرین ورود کاربران ناموفق بود:',loginError.message);
+ const lastLoginByUser=new Map();
+ (loginRows||[]).forEach(row=>{if(row.user_id&&!lastLoginByUser.has(String(row.user_id)))lastLoginByUser.set(String(row.user_id),row.created_at)});
+ const lastLoginLabel=value=>{if(!value)return '—';const d=new Date(value);if(!Number.isFinite(d.getTime()))return '—';return dateFa(value)+' · '+new Intl.DateTimeFormat('fa-IR',{hour:'2-digit',minute:'2-digit'}).format(d)};
+ $('pageContent').innerHTML=head('مدیریت کاربران','فهرست ثبت‌نام‌کنندگان، آخرین ورود، وضعیت آنلاین و مدیریت نقش و دسترسی.')+
   '<div class="cards">'+
   '<div class="stat"><small>کل کاربران</small><strong>'+faNum(users.length)+'</strong></div>'+
   '<div class="stat"><small>مدیران فعال</small><strong>'+faNum(managerCount)+'</strong></div>'+
@@ -796,13 +832,16 @@ async function usersPage(){
  const draw=()=>{
   const term=($('userSearch')?.value||'').trim().toLowerCase();
   const shown=users.filter(x=>(x.full_name||'').toLowerCase().includes(term)||(x.email||'').toLowerCase().includes(term));
-  $('usersTable').innerHTML=table(['نام','ایمیل','نقش درخواستی','نقش فعلی','تأیید ایمیل','وضعیت حساب','عملیات'],shown.map(x=>'<tr>'+
+  $('usersTable').innerHTML=table(['نام','ایمیل','نقش درخواستی','نقش فعلی','آخرین ورود','وضعیت آنلاین','تأیید ایمیل','وضعیت حساب','عملیات'],shown.map(x=>'<tr>'+
    '<td>'+esc(x.full_name||'—')+'</td><td dir="ltr" style="text-align:right">'+esc(x.email||'—')+'</td>'+
    '<td>'+roleFa(x.requested_role)+'</td><td><span class="pill">'+roleFa(x.role)+'</span></td>'+
+   '<td>'+esc(lastLoginLabel(lastLoginByUser.get(String(x.user_id))))+'</td>'+
+   '<td><span data-online-user="'+esc(x.user_id)+'"></span></td>'+
    '<td>'+(x.email_confirmed?'<span class="pill" style="background:#e6f2ef;color:#17645b">تأییدشده</span>':'<span class="pill" style="background:#fff3dc;color:#8a6424">تأییدنشده</span>')+'</td>'+
    '<td>'+(x.is_active?'فعال':'غیرفعال')+'</td>'+
    '<td>'+(x.role==='manager'&&!isSuperAdmin?'<span class="muted">فقط مدیر کل</span>':'<button class="btn secondary small" data-user-edit="'+esc(x.user_id)+'">ویرایش</button>')+'</td></tr>').join(''));
   document.querySelectorAll('[data-user-edit]').forEach(b=>b.onclick=()=>changeUser(b.dataset.userEdit));
+  refreshOnlineUsers();
  };
  $('userSearch').addEventListener('input',draw);
  const changeUser=id=>{
