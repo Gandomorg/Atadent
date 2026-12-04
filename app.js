@@ -655,7 +655,7 @@ async function doctorPayoutModal(doctors,treatments,ledgerRows){
 const ATADENT_BACKUP_TABLES=['profiles','doctors','insurance_companies','services','patients','invoices','treatments','payments','invoice_installments','appointments','insurance_service_rates','clinic_expenses','audit_logs'];
 async function readAllRows(tableName){
  const all=[];let start=0,chunk=1000;
- while(true){const {data,error}=await sb.from(tableName).select('*').range(start,start+chunk-1);if(error)throw error;const rows=data||[];all.push(...rows);if(rows.length<chunk)break;start+=chunk;}
+ while(true){const {data,error}=await sb.from(tableName).select('*').order(tableName==='patient_invoice_balances'?'invoice_id':'id').range(start,start+chunk-1);if(error)throw error;const rows=data||[];all.push(...rows);if(rows.length<chunk)break;start+=chunk;}
  return all;
 }
 function downloadAtadentFile(content,fileName,mime){
