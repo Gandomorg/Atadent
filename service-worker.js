@@ -1,7 +1,10 @@
-const CACHE_NAME = 'atadent-shell-v4';
+const CACHE_NAME = 'atadent-shell-v5';
 const APP_SHELL = [
   './',
   './index.html',
+  './styles.css',
+  './app.js',
+  './logo.webp',
   './manifest.webmanifest',
   './icons/icon.svg'
 ];
@@ -18,7 +21,7 @@ self.addEventListener('fetch', event => {
   if (url.pathname.includes('/rest/v1/') || url.pathname.includes('/auth/v1/') || url.pathname.includes('/functions/v1/')) return;
   event.respondWith(
     fetch(request).then(response => {
-      if (response && response.ok && (request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.includes('/icons/'))) {
+      if (response && response.ok && (request.mode === 'navigate' || /\.(html|css|js|webp)$/.test(url.pathname) || url.pathname.includes('/icons/'))) {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
       }
