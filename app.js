@@ -669,7 +669,7 @@ async function backupPage(){
  panel('پشتیبان‌گیری کامل','<p>از همه جدول‌های اصلی کلینیک یک فایل JSON تهیه می‌شود. این فایل برای بازیابی اطلاعات در آتادنت است.</p><button class="btn" id="createBackup">↓ دریافت نسخه پشتیبان</button><p class="muted" style="font-size:11px">پیشنهاد: فایل پشتیبان را در گوشی و یک محل امن دیگر نگهداری کنید.</p>')+
  panel('بازیابی اطلاعات','<p>فایل پشتیبان قبلی آتادنت را انتخاب کنید تا اطلاعات آن با اطلاعات فعلی ادغام شود.</p><input id="backupFile" type="file" accept=".json,application/json" class="hidden"><button class="btn secondary" id="chooseBackup">↑ انتخاب فایل پشتیبان</button><p class="muted" style="font-size:11px">رکوردهای هم‌شناسه به‌روزرسانی می‌شوند؛ اطلاعات فعلیِ خارج از فایل حذف نمی‌شوند.</p>')+
  '</div>'+
- panel('خروجی گزارش‌های اکسل','<div class="formgrid"><div class="field"><label for="reportFrom">از تاریخ (اختیاری)</label><input id="reportFrom" type="date"></div><div class="field"><label for="reportTo">تا تاریخ (اختیاری)</label><input id="reportTo" type="date"></div></div><button class="btn" id="createExcel">↓ دریافت فایل Excel گزارش‌ها</button><p class="muted" style="font-size:11px">گزارش‌ها شامل بیماران، پزشکان، درمان‌ها، فاکتورها، دریافت‌ها، بدهکاران، مطالبات بیمه، حساب و عملکرد پزشکان، هزینه‌ها و سود عملیاتی است.</p>')+
+ panel('خروجی اکسل','<div class="field"><label for="excelTable">انتخاب جدول برای خروجی</label><select id="excelTable" class="input"><option value="__all__">همه جداول</option><option value="profiles">کاربران (profiles)</option><option value="doctors">پزشکان (doctors)</option><option value="insurance_companies">شرکت‌های بیمه (insurance_companies)</option><option value="services">خدمات (services)</option><option value="patients">بیماران (patients)</option><option value="invoices">فاکتورها (invoices)</option><option value="treatments">درمان‌ها (treatments)</option><option value="payments">دریافت‌ها و پرداخت‌ها (payments)</option><option value="invoice_installments">اقساط (invoice_installments)</option><option value="appointments">نوبت‌ها (appointments)</option><option value="insurance_service_rates">تعرفه‌های بیمه (insurance_service_rates)</option><option value="clinic_expenses">هزینه‌های کلینیک (clinic_expenses)</option><option value="audit_logs">سوابق فعالیت (audit_logs)</option><option value="__reports__">گزارش‌های مدیریتی (۱۴ برگه)</option></select></div><div class="formgrid"><div class="field"><label for="reportFrom">از تاریخ (اختیاری؛ فقط گزارش‌ها)</label><input id="reportFrom" type="date"></div><div class="field"><label for="reportTo">تا تاریخ (اختیاری؛ فقط گزارش‌ها)</label><input id="reportTo" type="date"></div></div><button class="btn" id="createExcel">↓ دریافت فایل Excel</button><p class="muted" style="font-size:11px">گزینه اول، همه ۱۳ جدول اصلی را در شیت‌های جداگانه صادر می‌کند. می‌توانید فقط یک جدول یا گزارش‌های مدیریتی را هم انتخاب کنید.</p>')+
  '<div id="backupStatus" class="notice">پشتیبان‌گیری و خروجی اکسل فقط برای مدیر کلینیک فعال است.</div>'+
  '<div class="notice">فایل پشتیبان شامل اطلاعات سامانه است؛ رمز عبور کاربران در آن قرار نمی‌گیرد. بازیابی، داده‌های دارای شناسه یکسان را جایگزین می‌کند و رکوردهای دیگر را حذف نمی‌کند.</div>';
  $('createBackup').onclick=async()=>{
@@ -703,6 +703,21 @@ async function backupPage(){
   const btn=$('createExcel');btn.disabled=true;backupStatus('در حال آماده‌سازی گزارش‌های اکسل…');
   try{
    if(!window.XLSX)throw new Error('کتابخانه ساخت Excel بارگذاری نشده است. اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید.');
+   const selected=$('excelTable').value;
+   if(selected!=='__reports__'){
+    const tables=selected==='__all__'?ATADENT_BACKUP_TABLES:[selected];
+    const entries=await Promise.all(tables.map(async n=>[n,await readAllRows(n)]));
+    const wb=XLSX.utils.book_new();
+    entries.forEach(([name,rows])=>{
+     const safeRows=rows.length?rows:[{'نتیجه':'این جدول در حال حاضر رکوردی ندارد.'}];
+     const ws=XLSX.utils.json_to_sheet(safeRows),ref=ws['!ref'];if(ref)ws['!autofilter']={ref};
+     const keys=Object.keys(safeRows[0]||{});ws['!cols']=keys.map(k=>({wch:Math.min(36,Math.max(14,k.length+4,...safeRows.slice(0,80).map(x=>String(x[k]??'').length+2)))}));
+     XLSX.utils.book_append_sheet(wb,ws,name.slice(0,31));
+    });
+    XLSX.writeFile(wb,'Atadent-Tables-'+new Date().toISOString().slice(0,10)+'.xlsx');
+    backupStatus('خروجی اکسل با '+faNum(tables.length)+' شیت جدول آماده شد.','ok');
+    return;
+   }
    const names=['patients','doctors','services','insurance_companies','treatments','invoices','payments','clinic_expenses','invoice_installments','appointments','patient_invoice_balances','insurance_claims','doctor_ledger','payment_allocations'];
    const entries=await Promise.all(names.map(async n=>[n,await readAllRows(n)]));
    const d=Object.fromEntries(entries),from=$('reportFrom').value,to=$('reportTo').value;
