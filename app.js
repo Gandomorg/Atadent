@@ -832,9 +832,9 @@ async function usersPage(){
  const draw=()=>{
   const term=($('userSearch')?.value||'').trim().toLowerCase();
   const shown=users.filter(x=>(x.full_name||'').toLowerCase().includes(term)||(x.email||'').toLowerCase().includes(term));
-  $('usersTable').innerHTML=table(['نام','ایمیل','نقش درخواستی','نقش فعلی','آخرین ورود','وضعیت آنلاین','تأیید ایمیل','وضعیت حساب','عملیات'],shown.map(x=>'<tr>'+
+  $('usersTable').innerHTML=table(['نام','ایمیل','نقش فعلی','آخرین ورود','وضعیت آنلاین','تأیید ایمیل','وضعیت حساب','عملیات'],shown.map(x=>'<tr>'+
    '<td>'+esc(x.full_name||'—')+'</td><td dir="ltr" style="text-align:right">'+esc(x.email||'—')+'</td>'+
-   '<td>'+roleFa(x.requested_role)+'</td><td><span class="pill">'+roleFa(x.role)+'</span></td>'+
+   '<td><span class="pill">'+roleFa(x.role)+'</span></td>'+
    '<td>'+esc(lastLoginLabel(lastLoginByUser.get(String(x.user_id))))+'</td>'+
    '<td><span data-online-user="'+esc(x.user_id)+'"></span></td>'+
    '<td>'+(x.email_confirmed?'<span class="pill" style="background:#e6f2ef;color:#17645b">تأییدشده</span>':'<span class="pill" style="background:#fff3dc;color:#8a6424">تأییدنشده</span>')+'</td>'+
