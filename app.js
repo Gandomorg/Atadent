@@ -421,8 +421,9 @@ async function treatmentModal(patients,doctors,services){
    const v=n=>el.querySelector('[name="'+n+'"]').value,g=Number(normalizeNumericText(v('gross'))||0),p=Number(v('percent')||0),d=Number(normalizeNumericText(v('discount'))||0),c=Number(normalizeNumericText(v('claim'))||0),ins=v('insurer')||null;
    return {service_id:v('service_id'),doctor_id:v('doctor_id'),gross:g,percent:p,discount:d,net:Math.max(0,g-d),claim:c,insurer:ins,description:v('description')||null};
   });
-  if(!lines.length||lines.some(x=>!x.service_id||!x.doctor_id||x.gross<=0))throw Error('برای هر خدمت، پزشک و مبلغ معتبر وارد کنید.');
-  if(lines.some(x=>x.percent<0||x.percent>100||x.claim>x.net||(x.claim>0&&!x.insurer)))throw Error('درصد تخفیف یا مبلغ مطالبه بیمه معتبر نیست.');
+  if(!lines.length||lines.some(x=>!x.service_id||!x.doctor_id||!Number.isFinite(x.gross)||x.gross<=0))throw Error('برای هر خدمت، پزشک و مبلغ معتبر وارد کنید.');
+  if(lines.some(x=>!Number.isFinite(x.discount)||x.discount<0||x.discount>x.gross))throw Error('مبلغ تخفیف هر خدمت باید بین صفر و مبلغ اولیه همان خدمت باشد.');
+  if(lines.some(x=>!Number.isFinite(x.percent)||x.percent<0||x.percent>100||!Number.isFinite(x.claim)||x.claim<0||x.claim>x.net||(x.claim>0&&!x.insurer)))throw Error('درصد تخفیف یا مبلغ مطالبه بیمه معتبر نیست.');
   const payload=lines.map(x=>({
    service_id:x.service_id,doctor_id:x.doctor_id,description:x.description,
    gross_amount:x.gross,discount_amount:x.discount,discount_percent:x.percent,
@@ -510,7 +511,7 @@ async function invoicesPage(){
 async function openInvoiceReceipt(invoiceId){
  const [ir,ts,patients,doctors,services,invoices]=await Promise.all([sb.from('invoices').select('*').eq('id',invoiceId).single(),query('treatments','*',{order:'treatment_date'}),query('patients','id,full_name,national_code,phone'),query('doctors','id,full_name'),query('services','id,title'),query('invoices','id,invoice_number,patient_id')]);
  if(ir.error)throw ir.error;const inv=ir.data,patient=patients.find(p=>p.id===inv.patient_id),patientInv=invoices.filter(x=>x.patient_id===inv.patient_id),patientTreatments=ts.filter(t=>patientInv.some(x=>x.id===t.invoice_id));
- const opts=patientTreatments.map(t=>`<label class="field" data-receipt-row="${t.id}" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="receiptItem" value="${t.id}" checked><span>فاکتور ${faNum(patientInv.find(x=>x.id===t.invoice_id)?.invoice_number||0)} · ${esc(services.find(x=>x.id===t.service_id)?.title||'خدمت')} · ${dateFa(t.treatment_date)} · ${esc(doctors.find(d=>d.id===t.doctor_id)?.full_name||'')}</span></label>`).join('');
+ const opts=patientTreatments.map(t=>`<label class="field" data-receipt-row="${t.id}" style="display:${t.invoice_id===invoiceId?'flex':'none'};gap:8px;align-items:center"><input type="checkbox" name="receiptItem" value="${t.id}" ${t.invoice_id===invoiceId?'checked':''}><span>فاکتور ${faNum(patientInv.find(x=>x.id===t.invoice_id)?.invoice_number||0)} · ${esc(services.find(x=>x.id===t.service_id)?.title||'خدمت')} · ${dateFa(t.treatment_date)} · ${esc(doctors.find(d=>d.id===t.doctor_id)?.full_name||'')}</span></label>`).join('');
  openModal('انتخاب خدمات برای رسید',`<p>بیمار: <b>${esc(patient?.full_name||'')}</b></p><div class="field"><label>محدوده رسید</label><select id="receiptScope"><option value="invoice">فقط همین فاکتور</option><option value="history">تمام خدمات امروز و مراجعات گذشته</option></select></div><div id="receiptList">${opts}</div>`,async()=>{},'بستن');
  $('saveModal').onclick=()=>$('modalRoot').innerHTML='';
  $('receiptScope').onchange=()=>document.querySelectorAll('[data-receipt-row]').forEach(label=>{const t=patientTreatments.find(x=>x.id===label.dataset.receiptRow);label.style.display=$('receiptScope').value==='history'||t.invoice_id===invoiceId?'flex':'none';label.querySelector('input').checked=$('receiptScope').value==='history'||t.invoice_id===invoiceId});
