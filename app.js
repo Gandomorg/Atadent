@@ -51,6 +51,7 @@ function friendlyError(err){
  return raw||'خطای نامشخصی رخ داد. لطفاً دوباره تلاش کنید.';
 }
 function showAuth(mode='login'){ try{Object.keys(pageDomCache).forEach(k=>delete pageDomCache[k]);cache={};pageLoadToken++;const pc=$('pageContent');if(pc)pc.replaceChildren();currentPage='dashboard'}catch(_){} $('authView').classList.remove('hidden');$('appView').classList.add('hidden');authMode(mode)}
+async function logAuthEvent(userId,action){if(!userId)return;try{const {error}=await sb.from('audit_logs').insert({user_id:userId,action,table_name:'auth',record_id:String(userId)});if(error)console.warn('ثبت رویداد ورود/خروج ناموفق بود:',error.message)}catch(e){console.warn('ثبت رویداد ورود/خروج ناموفق بود:',e)}}
 let authModeNow='login';
 function authMode(m){authModeNow=m;$('authTitle').textContent=m==='signup'?'ساخت حساب کاربری':m==='reset'?'بازیابی رمز عبور':'ورود به حساب';$('authSub').textContent=m==='signup'?'حساب کاربری خود را بسازید.':m==='reset'?'ایمیل حساب را وارد کنید.':'برای ادامه، اطلاعات حساب خود را وارد کنید.';$('signupName').classList.toggle('hidden',m!=='signup');$('confirmWrap').classList.toggle('hidden',m!=='signup');$('signupRole').classList.toggle('hidden',m!=='signup');$('password').closest('.field').classList.toggle('hidden',m==='reset');$('authAction').textContent=m==='signup'?'ثبت‌نام':m==='reset'?'ارسال لینک بازیابی':'ورود';$('showSignup').classList.toggle('hidden',m==='signup'||m==='reset');$('showLogin').classList.toggle('hidden',m==='login');setMsg($('authMsg'),'')}
 $('showSignup').onclick=()=>authMode('signup');$('showLogin').onclick=()=>authMode('login');$('forgotBtn').onclick=()=>authMode('reset');
@@ -68,11 +69,11 @@ $('authAction').onclick=async()=>{
    if(!email)throw Error('ایمیل را وارد کنید.');
    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split('#')[0]});if(error)throw error;setMsg($('authMsg'),'لینک بازیابی به ایمیل شما ارسال شد.','ok');
   }else{
-   const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;
+   const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await logAuthEvent(data.user?.id,'login');
   }
  }catch(e){setMsg($('authMsg'),friendlyError(e),'error')}
 };
-$('logoutBtn').onclick=async()=>{await sb.auth.signOut();showAuth()};
+$('logoutBtn').onclick=async()=>{await logAuthEvent(currentUser?.id,'logout');const {error}=await sb.auth.signOut();if(error)throw error;showAuth()};
 let recoveryModalShown=false;
 function requestPasswordRecovery(){recoveryMode=true;if(!recoveryModalShown){recoveryModalShown=true;setNewPassword()}}
 async function bootSession(){
