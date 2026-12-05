@@ -556,10 +556,12 @@ function invoiceStatusLabel(invoice,balance){
 async function invoicesPage(){
  const isDoctor=profile.role==='doctor';
  if(isDoctor){
-  const [inv,pat]=await Promise.all([
-   query('doctor_invoices','id,invoice_number,patient_id,created_at,own_net_total,own_discount_total',{order:'created_at'}),
+  const [invoiceResult,pat]=await Promise.all([
+   sb.rpc('get_my_invoices'),
    query('patients','id,full_name')
   ]);
+  if(invoiceResult.error)throw invoiceResult.error;
+  const inv=invoiceResult.data||[];
   const rows=inv.map(x=>{
    return `<tr><td>${faNum(x.invoice_number)}</td><td>${esc(pat.find(p=>p.id===x.patient_id)?.full_name||'—')}</td><td>${money(x.own_net_total)}</td><td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" onclick="openInvoiceReceipt('${x.id}')">رسید خدمات من</button></td></tr>`;
   }).join('');
@@ -574,9 +576,21 @@ async function invoicesPage(){
 }
 
 async function openInvoiceReceipt(invoiceId){
- const invoiceSource=profile.role==='doctor'?'doctor_invoices':'invoices';
- const [ir,ts,patients,doctors,services,invoices]=await Promise.all([sb.from(invoiceSource).select('*').eq('id',invoiceId).single(),query('treatments','*',{order:'treatment_date'}),query('patients','id,full_name,national_code,phone'),query('doctors','id,full_name'),query('services','id,title'),query(invoiceSource,'id,invoice_number,patient_id')]);
- if(ir.error)throw ir.error;const inv=ir.data,patient=patients.find(p=>p.id===inv.patient_id),patientInv=invoices.filter(x=>x.patient_id===inv.patient_id),patientTreatments=ts.filter(t=>patientInv.some(x=>x.id===t.invoice_id));
+ const isDoctor=profile.role==='doctor';
+ const [invoiceResult,ts,patients,doctors,services,invoiceListResult]=await Promise.all([
+  isDoctor?sb.rpc('get_my_invoices'):sb.from('invoices').select('*').eq('id',invoiceId).single(),
+  query('treatments','*',{order:'treatment_date'}),
+  query('patients','id,full_name,national_code,phone'),
+  query('doctors','id,full_name'),
+  query('services','id,title'),
+  isDoctor?sb.rpc('get_my_invoices'):query('invoices','id,invoice_number,patient_id')
+ ]);
+ if(invoiceResult.error)throw invoiceResult.error;
+ if(invoiceListResult.error)throw invoiceListResult.error;
+ const invoices=isDoctor?(invoiceListResult.data||[]):invoiceListResult.data||[];
+ const inv=isDoctor?invoices.find(x=>x.id===invoiceId):invoiceResult.data;
+ if(!inv)throw new Error('فاکتور متعلق به خدمات شما پیدا نشد.');
+ const patient=patients.find(p=>p.id===inv.patient_id),patientInv=invoices.filter(x=>x.patient_id===inv.patient_id),patientTreatments=ts.filter(t=>patientInv.some(x=>x.id===t.invoice_id));
  const opts=patientTreatments.map(t=>`<label class="field" data-receipt-row="${t.id}" style="display:${t.invoice_id===invoiceId?'flex':'none'};gap:8px;align-items:center"><input type="checkbox" name="receiptItem" value="${t.id}" ${t.invoice_id===invoiceId?'checked':''}><span>فاکتور ${faNum(patientInv.find(x=>x.id===t.invoice_id)?.invoice_number||0)} · ${esc(services.find(x=>x.id===t.service_id)?.title||'خدمت')} · ${dateFa(t.treatment_date)} · ${esc(doctors.find(d=>d.id===t.doctor_id)?.full_name||'')}</span></label>`).join('');
  openModal('انتخاب خدمات برای رسید',`<p>بیمار: <b>${esc(patient?.full_name||'')}</b></p><div class="field"><label>محدوده رسید</label><select id="receiptScope"><option value="invoice">فقط همین فاکتور</option><option value="history">تمام خدمات امروز و مراجعات گذشته</option></select></div><div id="receiptList">${opts}</div>`,async()=>{},'بستن');
  $('saveModal').onclick=()=>$('modalRoot').innerHTML='';
