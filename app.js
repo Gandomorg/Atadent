@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id);
 let currentUser=null, profile=null, currentPage='dashboard', cache={};
 let presenceChannel=null, presenceUserId=null, onlineUserIds=new Set();
 const navItems=[
- ['dashboard','dashboard','داشبورد',['manager','receptionist'],'اصلی'],
+ ['dashboard','dashboard','داشبورد',['manager','receptionist','doctor'],'اصلی'],
  ['patients','users','بیماران',['manager','receptionist','doctor'],'بالینی'],
  ['doctors','stethoscope','پزشکان',['manager','receptionist'],'بالینی'],
  ['services','plus-square','خدمات',['manager','receptionist'],'بالینی'],
@@ -136,7 +136,7 @@ function renderNav(){
  const navButton=x=>`<button class="navbtn ${currentPage===x[0]?'active':''}" data-page="${x[0]}" data-nav-label="${esc(x[2])}"><span class="ico">${navIcon(x[1])}</span><span>${x[2]}</span></button>`;
  $('sideNav').innerHTML='<input class="nav-search" id="sideNavSearch" type="search" placeholder="جست‌وجوی بخش…" aria-label="جست‌وجوی منو">'+grouped.map(g=>'<div class="nav-group"><div class="nav-group-title">'+g.group+'</div>'+g.items.map(navButton).join('')+'</div>').join('')+'<div class="sidefoot">نسخه آغازین · اتصال آنلاین</div>';
  const search=$('sideNavSearch');search.oninput=()=>{const term=search.value.trim().toLocaleLowerCase();$('sideNav').querySelectorAll('.nav-group').forEach(group=>{let visible=0;group.querySelectorAll('[data-page]').forEach(b=>{const show=b.dataset.navLabel.toLocaleLowerCase().includes(term);b.classList.toggle('hidden',!show);if(show)visible++});group.classList.toggle('hidden',visible===0)})};
- const primaryByRole={manager:['dashboard','patients','treatments','invoices'],receptionist:['dashboard','patients','treatments','installments'],doctor:['patients','treatments','invoices']};
+ const primaryByRole={manager:['dashboard','patients','treatments','invoices'],receptionist:['dashboard','patients','treatments','installments'],doctor:['dashboard','patients','treatments','invoices']};
  const primaryIds=primaryByRole[profile.role]||['dashboard'];
  const primary=allowed.filter(x=>primaryIds.includes(x[0]));
  const more=allowed.filter(x=>!primaryIds.includes(x[0]));
