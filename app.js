@@ -16,7 +16,7 @@ const navItems=[
  ['services','plus-square','خدمات',['manager','receptionist'],'بالینی'],
  ['treatments','clipboard-list','درمان‌ها',['manager','receptionist','doctor'],'بالینی'],
  ['appointments','calendar','نوبت‌دهی',['manager','receptionist'],'بالینی'],
- ['invoices','receipt','فاکتورها',['manager','receptionist'],'مالی'],
+ ['invoices','receipt','فاکتورها',['manager','receptionist','doctor'],'مالی'],
  ['installments','calendar-clock','اقساط',['manager','receptionist'],'مالی'],
  ['insurance','shield-check','بیمه‌ها',['manager','receptionist'],'مالی'],
  ['expenses','wallet','هزینه‌ها',['manager'],'مالی'],
@@ -136,7 +136,7 @@ function renderNav(){
  const navButton=x=>`<button class="navbtn ${currentPage===x[0]?'active':''}" data-page="${x[0]}" data-nav-label="${esc(x[2])}"><span class="ico">${navIcon(x[1])}</span><span>${x[2]}</span></button>`;
  $('sideNav').innerHTML='<input class="nav-search" id="sideNavSearch" type="search" placeholder="جست‌وجوی بخش…" aria-label="جست‌وجوی منو">'+grouped.map(g=>'<div class="nav-group"><div class="nav-group-title">'+g.group+'</div>'+g.items.map(navButton).join('')+'</div>').join('')+'<div class="sidefoot">نسخه آغازین · اتصال آنلاین</div>';
  const search=$('sideNavSearch');search.oninput=()=>{const term=search.value.trim().toLocaleLowerCase();$('sideNav').querySelectorAll('.nav-group').forEach(group=>{let visible=0;group.querySelectorAll('[data-page]').forEach(b=>{const show=b.dataset.navLabel.toLocaleLowerCase().includes(term);b.classList.toggle('hidden',!show);if(show)visible++});group.classList.toggle('hidden',visible===0)})};
- const primaryByRole={manager:['dashboard','patients','treatments','invoices'],receptionist:['dashboard','patients','treatments','installments'],doctor:['patients','treatments']};
+ const primaryByRole={manager:['dashboard','patients','treatments','invoices'],receptionist:['dashboard','patients','treatments','installments'],doctor:['patients','treatments','invoices']};
  const primaryIds=primaryByRole[profile.role]||['dashboard'];
  const primary=allowed.filter(x=>primaryIds.includes(x[0]));
  const more=allowed.filter(x=>!primaryIds.includes(x[0]));
@@ -544,6 +544,23 @@ function invoiceStatusLabel(invoice,balance){
  return 'تسویه‌شده';
 }
 async function invoicesPage(){
+ const isDoctor=profile.role==='doctor';
+ if(isDoctor){
+  const [inv,pat,ts]=await Promise.all([
+   query('invoices','*',{order:'created_at'}),
+   query('patients','id,full_name'),
+   query('treatments','id,invoice_id,gross_amount,discount_amount')
+  ]);
+  const rows=inv.map(x=>{
+   const ownLines=ts.filter(t=>t.invoice_id===x.id);
+   if(!ownLines.length)return '';
+   const ownNet=ownLines.reduce((sum,t)=>sum+Math.max(0,Number(t.gross_amount||0)-Number(t.discount_amount||0)),0);
+   return `<tr><td>${faNum(x.invoice_number)}</td><td>${esc(pat.find(p=>p.id===x.patient_id)?.full_name||'—')}</td><td>${money(ownNet)}</td><td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" onclick="openInvoiceReceipt('${x.id}')">رسید خدمات من</button></td></tr>`;
+  }).join('');
+  $('pageContent').innerHTML=head('فاکتورهای خدمات من','فقط فاکتورهایی نمایش داده می‌شوند که دست‌کم یک درمان متعلق به شما داشته باشند. مبلغ نمایش‌داده‌شده فقط جمع خدمات خودتان است.')+
+   panel('فهرست فاکتورها',table(['شماره فاکتور','بیمار','جمع خدمات شما','تاریخ','رسید'],rows));
+  return;
+ }
  const [inv,pat,balances,ts]=await Promise.all([query('invoices','*',{order:'created_at'}),query('patients','id,full_name'),query('patient_invoice_balances','*',{order:'created_at'}),query('treatments','id,invoice_id,gross_amount,discount_amount,insurance_share_amount')]);
  const rows=inv.map(x=>{const b=balances.find(v=>v.invoice_id===x.id),lines=ts.filter(t=>t.invoice_id===x.id),gross=lines.reduce((s,t)=>s+Number(t.gross_amount||0),0),discount=lines.reduce((s,t)=>s+Number(t.discount_amount||0),0),net=lines.reduce((s,t)=>s+Number(t.gross_amount||0)-Number(t.discount_amount||0),0);return `<tr><td>${faNum(x.invoice_number)}</td><td>${esc(pat.find(p=>p.id===x.patient_id)?.full_name||'—')}</td><td>${money(net)}</td><td>${money(discount)}</td><td>${money(b?.patient_balance||0)}</td><td>${money(b?.insurance_balance||0)}</td><td><span class="pill">${invoiceStatusLabel(x,b)}</span></td><td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" onclick="openInvoiceReceipt('${x.id}')">رسید</button></td></tr>`}).join('');
  const patientDue=balances.reduce((s,x)=>s+Number(x.patient_balance||0),0);
