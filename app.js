@@ -865,7 +865,7 @@ async function backupPage(){
   try{
    const backup=JSON.parse(await file.text());
    if(backup.app!=='Atadent'||backup.format!=='atadent-json-backup'||!backup.data||ATADENT_BACKUP_TABLES.some(t=>t!=='patient_doctors'&&!Array.isArray(backup.data[t])))throw new Error('این فایل، نسخه پشتیبان معتبر آتادنت نیست یا همه جدول‌های لازم را ندارد.');
-   const total=ATADENT_BACKUP_TABLES.reduce((n,t)=>n+backup.data[t].length,0);
+   const total=ATADENT_BACKUP_TABLES.reduce((n,t)=>n+(backup.data[t]||[]).length,0);
    if(!confirm('فایل انتخاب‌شده شامل '+faNum(total)+' رکورد است.\\n\\nرکوردهای هم‌شناسه در اطلاعات فعلی جایگزین می‌شوند. رکوردهای اضافه حذف نمی‌شوند.\\n\\nقبل از ادامه، از اطلاعات فعلی هم پشتیبان بگیرید. بازیابی انجام شود؟'))return;
    const btn=$('chooseBackup');btn.disabled=true;backupStatus('در حال بازیابی اطلاعات؛ صفحه را نبندید…');
    const {data,error}=await sb.rpc('restore_atadent_backup',{p_backup:backup});if(error)throw error;
