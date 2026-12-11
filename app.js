@@ -1084,4 +1084,13 @@ document.addEventListener('click',e=>{
  if(day&&activeJalaliInput){activeJalaliInput.value=activeJalaliYear+'/'+String(activeJalaliMonth).padStart(2,'0')+'/'+String(Number(day.dataset.jpDay)).padStart(2,'0');activeJalaliInput.dispatchEvent(new Event('input',{bubbles:true}));activeJalaliInput.dispatchEvent(new Event('change',{bubbles:true}));root.classList.add('hidden');root.innerHTML='';activeJalaliInput=null;return}
  if(e.target.closest('[data-jp-close]')){if(e.target.classList.contains('jalali-picker-back')||e.target.closest('.jalali-picker-foot')){root.classList.add('hidden');root.innerHTML='';activeJalaliInput=null}}
 });
-bootSession();
+window.__atadentReady = Promise.resolve()
+ .then(() => bootSession())
+ .catch(err => {
+  console.error('Atadent startup failed:', err);
+  try { showAuth(); setMsg($('authMsg'), 'راه‌اندازی برنامه با خطا مواجه شد: ' + friendlyError(err), 'error'); } catch (_) {}
+ })
+ .finally(() => {
+  window.__atadentReadyDone = true;
+  window.dispatchEvent(new Event('atadent-ready'));
+ });
