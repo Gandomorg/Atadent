@@ -572,19 +572,38 @@ function bindPatientSearch(searchInput,patientSelect,patients){
  draw();
  return draw;
 }
+function bindOptionSearch(searchInput,select){
+ const normalize=value=>String(value??'').toLocaleLowerCase('fa')
+  .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+  .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+  .replace(/\\s|[-()]/g,'');
+ const original=[...select.options].map(o=>({value:o.value,text:o.textContent,html:o.outerHTML}));
+ const draw=()=>{
+  const term=normalize(searchInput.value),selected=select.value;
+  const matches=original.filter(o=>!term||normalize(o.text).includes(term));
+  select.innerHTML=matches.map(o=>o.html).join('');
+  if(matches.some(o=>o.value===selected))select.value=selected;
+  else select.value='';
+ };
+ searchInput.addEventListener('input',draw);
+ draw();
+ return draw;
+}
+
 async function doctorTreatmentModal(patients,services,doctor){
  if(!doctor)throw new Error('حساب پزشک به پرونده پزشک متصل نشده است؛ مدیر باید اتصال را تکمیل کند.');
- openModal('ثبت خدمت در پرونده بیمار',`<div class="formgrid"><div class="field wide"><label>جستجوی بیمار با نام، شماره تماس یا کد ملی</label><input name="patient_search" type="search" class="search" placeholder="نام یا شماره تماس بیمار را وارد کنید" autocomplete="off"></div>${field('patient_id','انتخاب بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))})}${field('service_id','خدمت','select',{required:true,options:services.map(x=>({value:x.id,label:x.title}))})}${field('treatment_date','تاریخ انجام خدمت','jalali',{required:true,value:todayJalali()})}${field('description','شرح خدمت و یادداشت بالینی','textarea',{wide:true})}</div><p class="muted" style="font-size:11px">این ثبت فقط در پرونده درمانی ذخیره می‌شود و پزشک به قیمت، تخفیف، فاکتور یا اطلاعات مالی دسترسی ندارد.</p>`,async fd=>{
+ openModal('ثبت خدمت در پرونده بیمار',`<div class="formgrid"><div class="field wide"><label>جستجوی بیمار با نام، شماره تماس یا کد ملی</label><input name="patient_search" type="search" class="search" placeholder="نام یا شماره تماس بیمار را وارد کنید" autocomplete="off"></div>${field('patient_id','انتخاب بیمار','select',{required:true,options:patients.map(x=>({value:x.id,label:x.full_name}))})}<div class="field"><label>جستجوی خدمت</label><input name="service_search" type="search" class="search" placeholder="نام خدمت را بنویسید" autocomplete="off"><label style="margin-top:7px">انتخاب خدمت</label><select name="service_id" required><option value="">— انتخاب خدمت —</option>${services.filter(x=>x.is_active!==false).map(x=>`<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select></div>${field('treatment_date','تاریخ انجام خدمت','jalali',{required:true,value:todayJalali()})}${field('description','شرح خدمت و یادداشت بالینی','textarea',{wide:true})}</div><p class="muted" style="font-size:11px">این ثبت فقط در پرونده درمانی ذخیره می‌شود و پزشک به قیمت، تخفیف، فاکتور یا اطلاعات مالی دسترسی ندارد.</p>`,async fd=>{
   const r=await sb.from('treatments').insert({patient_id:fd.get('patient_id'),doctor_id:doctor.id,service_id:fd.get('service_id'),description:fval(fd,'description'),treatment_date:new Date(jalaliToGregorian(fd.get('treatment_date'))+'T12:00:00').toISOString(),gross_amount:0,discount_amount:0,status:'completed',created_by:currentUser.id});
   if(r.error)throw r.error;
  });
  const doctorForm=$('modalForm');
  bindPatientSearch(doctorForm.elements.patient_search,doctorForm.elements.patient_id,patients);
+ bindOptionSearch(doctorForm.elements.service_search,doctorForm.elements.service_id);
 }
 async function treatmentModal(patients,doctors,services){
  let ins=[],rates=[];
  const rowHtml=i=>`<div class="treatment-line panel" data-line style="padding:12px;margin:10px 0"><div class="panelhead"><b>خدمت ${faNum(i+1)}</b><button type="button" class="btn ghost small" data-remove>حذف</button></div><div class="formgrid">
- <div class="field"><label>خدمت</label><select name="service_id" required>${services.filter(x=>x.is_active!==false).map(x=>`<option value="${x.id}" data-price="${Number(x.default_price||0)}">${esc(x.title)}</option>`).join('')}</select></div>
+ <div class="field"><label>جستجوی خدمت</label><input name="service_search" type="search" class="search" placeholder="نام خدمت را بنویسید" autocomplete="off"><label style="margin-top:7px">خدمت</label><select name="service_id" required>${services.filter(x=>x.is_active!==false).map(x=>`<option value="${x.id}" data-price="${Number(x.default_price||0)}">${esc(x.title)}</option>`).join('')}</select></div>
  <div class="field"><label>پزشک انجام‌دهنده</label><select name="doctor_id" required>${doctors.map(x=>`<option value="${x.id}">${esc(x.full_name)}</option>`).join('')}</select></div>
  <div class="field"><label>مبلغ واقعی خدمت</label><input name="gross" type="text" inputmode="decimal" data-number-input="1" data-money-input="1" min="1" step="1" required></div>
  <div class="field"><label>درصد تخفیف همین خدمت</label><input name="percent" type="number" min="0" max="100" step="0.01" value="0"></div>
@@ -661,6 +680,7 @@ async function treatmentModal(patients,doctors,services){
  };
  const bind=el=>{
   const svc=el.querySelector('[name=service_id]'),gross=el.querySelector('[name=gross]'),percent=el.querySelector('[name=percent]'),discount=el.querySelector('[name=discount]'),insurer=el.querySelector('[name=insurer]');
+  bindOptionSearch(el.querySelector('[name=service_search]'),svc);
   svc.onchange=()=>{gross.value=new Intl.NumberFormat('en-US').format(Number(svc.selectedOptions[0]?.dataset.price||0));calc()};
   gross.oninput=()=>{const g=rawNum(gross),p=Number(percent.value||0);discount.value=new Intl.NumberFormat('en-US').format(Math.round(g*p/100));calc()};
   percent.oninput=()=>{const g=rawNum(gross),p=Number(percent.value||0);discount.value=new Intl.NumberFormat('en-US').format(Math.round(g*p/100));calc()};
