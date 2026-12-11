@@ -350,10 +350,10 @@ async function openRadiologyLocalFile(relativePath,fileName){
  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.click();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-async function saveRadiologyLocalFile(patient,file){
+async function saveRadiologyLocalFile(patient,file,parent){
  if(!patient.national_code)throw new Error('برای ذخیره تصویر، ابتدا کد ملی بیمار را در پرونده ثبت کنید.');
  if(!window.showDirectoryPicker)throw new Error('انتخاب پوشه و کپی مستقیم فایل در این محیط پشتیبانی نمی‌شود. این قابلیت در نسخه وب به Chrome دسکتاپ و در APK به اتصال بخش بومی اندروید نیاز دارد.');
- const parent=await window.showDirectoryPicker({mode:'readwrite'});
+ parent=parent||await window.showDirectoryPicker({mode:'readwrite'});
  const root=await parent.getDirectoryHandle('Atadent-Radiology',{create:true});
  const code=String(patient.national_code).replace(/[^0-9]/g,'');
  if(!code)throw new Error('کد ملی بیمار معتبر نیست.');
@@ -388,9 +388,11 @@ async function openPatientFile(id){
   $('radFileInput').onchange=async e=>{
    const files=[...(e.target.files||[])];if(!files.length)return;
    try{
+    if(!window.showDirectoryPicker)throw new Error('انتخاب پوشه و کپی مستقیم فایل در این محیط پشتیبانی نمی‌شود.');
+    const parent=await window.showDirectoryPicker({mode:'readwrite'});
     for(const file of files){
      if(!file.type.startsWith('image/'))throw new Error('فقط فایل تصویری قابل انتخاب است.');
-     const saved=await saveRadiologyLocalFile(p,file);
+     const saved=await saveRadiologyLocalFile(p,file,parent);
      const r=await sb.from('patient_radiology').insert({patient_id:id,source_type:'uploaded',title:file.name,file_name:saved.file_name,relative_path:saved.relative_path,created_by:currentUser.id});
      if(r.error)throw r.error;
     }
