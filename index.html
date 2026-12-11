@@ -57,66 +57,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 </script>
 
-<style id="mw-splash-style">
-#mwSplash{position:fixed;inset:0;z-index:2147483647;background:#fff;display:flex;align-items:center;justify-content:center;opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}
-#mwSplash.mw-hide{opacity:0;visibility:hidden;pointer-events:none}
-#mwSplash img,#mwSplash canvas{display:block;width:100%;height:100%;object-fit:contain}
-@media(prefers-reduced-motion:reduce){#mwSplash{transition:none}}
-</style>
-<div id="mwSplash" role="status" aria-label="Modern World Software Group">
- <img src="./logo.gif" alt="Modern World Software Group">
-</div>
-<script id="mw-splash-script">
-(function(){
- var s=document.getElementById('mwSplash'),img=s&&s.querySelector('img');
- if(!s||!img)return;
- var started=false,frameFrozen=false,minElapsed=false,appReady=!!window.__atadentReadyDone,forceTimer;
- function hide(){
-  if(s.classList.contains('mw-hide'))return;
-  s.classList.add('mw-hide');
-  setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},600);
- }
- function finish(){if(minElapsed&&appReady)hide()}
- function freezeLastVisibleFrame(){
-  if(frameFrozen)return;
-  frameFrozen=true;
-  try{
-   if(img.naturalWidth&&img.naturalHeight){
-    var canvas=document.createElement('canvas');
-    canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
-    var ctx=canvas.getContext('2d');
-    ctx.drawImage(img,0,0,canvas.width,canvas.height);
-    canvas.setAttribute('aria-label','لوگوی گروه نرم‌افزاری دنیای مدرن');
-    img.replaceWith(canvas);
-   }
-  }catch(e){console.warn('ثابت‌کردن فریم لوگو ممکن نشد:',e)}
-  minElapsed=true;
-  finish();
- }
- function start(){
-  if(started)return;
-  started=true;
-  forceTimer=setTimeout(hide,12000);
-  setTimeout(freezeLastVisibleFrame,6200);
-  if(window.__atadentReady&&typeof window.__atadentReady.then==='function'){
-   window.__atadentReady.then(function(){appReady=true;finish()},function(){appReady=true;finish()});
-  }else if(window.__atadentReadyDone){appReady=true;finish()}
-  window.addEventListener('atadent-ready',function(){appReady=true;finish()},{once:true});
- }
- if(img.complete&&img.naturalWidth)start();
- else{
-  img.addEventListener('load',start,{once:true});
-  img.addEventListener('error',function(){
-   started=true;minElapsed=true;
-   if(window.__atadentReady&&typeof window.__atadentReady.then==='function')
-    window.__atadentReady.then(function(){appReady=true;finish()},function(){appReady=true;finish()});
-   else appReady=true;
-   forceTimer=setTimeout(hide,12000);finish();
-  },{once:true});
-  forceTimer=setTimeout(hide,12000);
- }
-})();
-</script>
 
 </body>
 </html>
