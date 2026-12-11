@@ -1,11 +1,11 @@
-const CACHE_NAME = 'atadent-shell-v16';
+const CACHE_NAME = 'atadent-shell-v17';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './logo.webp',
-  './modern_world_logo%20(1).gif',
+  './logo.gif',
   './manifest.webmanifest',
   './icons/icon.svg'
 ];
