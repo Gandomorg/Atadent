@@ -337,9 +337,48 @@ async function patientsPage(){
  });
  bindSearch();
 }
+const RADIOLOGY_HANDLE_DB='atadent-local-handles';
+function openRadiologyHandleDB(){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open(RADIOLOGY_HANDLE_DB,1);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('handles'))db.createObjectStore('handles')};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||new Error('ذخیره تنظیم پوشه ممکن نشد.'));
+ });
+}
+async function getSavedRadiologyParent(){
+ const db=await openRadiologyHandleDB();
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction('handles','readonly').objectStore('handles').get('radiology-parent');
+  request.onsuccess=()=>{db.close();resolve(request.result||null)};
+  request.onerror=()=>{db.close();reject(request.error)};
+ });
+}
+async function saveRadiologyParent(handle){
+ const db=await openRadiologyHandleDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('handles','readwrite');
+  tx.objectStore('handles').put(handle,'radiology-parent');
+  tx.oncomplete=()=>{db.close();resolve()};
+  tx.onerror=()=>{db.close();reject(tx.error||new Error('ذخیره پوشه انتخاب‌شده ناموفق بود.'))};
+ });
+}
+async function getRadiologyParent(){
+ if(!window.showDirectoryPicker)throw new Error('انتخاب پوشه در این مرورگر پشتیبانی نمی‌شود. از Chrome یا Edge دسکتاپ استفاده کنید.');
+ let parent=await getSavedRadiologyParent();
+ if(parent){
+  try{
+   let permission=await parent.queryPermission({mode:'readwrite'});
+   if(permission!=='granted')permission=await parent.requestPermission({mode:'readwrite'});
+   if(permission==='granted')return parent;
+  }catch(_){}
+ }
+ parent=await window.showDirectoryPicker({mode:'readwrite'});
+ await saveRadiologyParent(parent);
+ return parent;
+}
 async function openRadiologyLocalFile(relativePath,fileName){
- if(!window.showDirectoryPicker)throw new Error('بازکردن فایل‌های محلی در این مرورگر پشتیبانی نمی‌شود. از Chrome دسکتاپ استفاده کنید.');
- const parent=await window.showDirectoryPicker({mode:'readwrite'});
+ const parent=await getRadiologyParent();
  const root=await parent.getDirectoryHandle('Atadent-Radiology');
  const parts=String(relativePath||'').split('/').filter(Boolean);
  if(parts.length!==2)throw new Error('مسیر ذخیره‌شده معتبر نیست.');
@@ -352,8 +391,7 @@ async function openRadiologyLocalFile(relativePath,fileName){
 }
 async function saveRadiologyLocalFile(patient,file,parent){
  if(!patient.national_code)throw new Error('برای ذخیره تصویر، ابتدا کد ملی بیمار را در پرونده ثبت کنید.');
- if(!window.showDirectoryPicker)throw new Error('انتخاب پوشه و کپی مستقیم فایل در این محیط پشتیبانی نمی‌شود. این قابلیت در نسخه وب به Chrome دسکتاپ و در APK به اتصال بخش بومی اندروید نیاز دارد.');
- parent=parent||await window.showDirectoryPicker({mode:'readwrite'});
+ parent=parent||await getRadiologyParent();
  const root=await parent.getDirectoryHandle('Atadent-Radiology',{create:true});
  const code=String(patient.national_code).replace(/[^0-9]/g,'');
  if(!code)throw new Error('کد ملی بیمار معتبر نیست.');
