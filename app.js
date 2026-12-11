@@ -337,32 +337,97 @@ async function patientsPage(){
  });
  bindSearch();
 }
+async function openRadiologyLocalFile(relativePath,fileName){
+ if(!window.showDirectoryPicker)throw new Error('بازکردن فایل‌های محلی در این مرورگر پشتیبانی نمی‌شود. از Chrome دسکتاپ استفاده کنید.');
+ const parent=await window.showDirectoryPicker({mode:'readwrite'});
+ const root=await parent.getDirectoryHandle('Atadent-Radiology');
+ const parts=String(relativePath||'').split('/').filter(Boolean);
+ if(parts.length!==2)throw new Error('مسیر ذخیره‌شده معتبر نیست.');
+ const folder=await root.getDirectoryHandle(parts[0]);
+ const handle=await folder.getFileHandle(parts[1]);
+ const file=await handle.getFile();
+ const url=URL.createObjectURL(file);
+ const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+async function saveRadiologyLocalFile(patient,file){
+ if(!patient.national_code)throw new Error('برای ذخیره تصویر، ابتدا کد ملی بیمار را در پرونده ثبت کنید.');
+ if(!window.showDirectoryPicker)throw new Error('انتخاب پوشه و کپی مستقیم فایل در این محیط پشتیبانی نمی‌شود. این قابلیت در نسخه وب به Chrome دسکتاپ و در APK به اتصال بخش بومی اندروید نیاز دارد.');
+ const parent=await window.showDirectoryPicker({mode:'readwrite'});
+ const root=await parent.getDirectoryHandle('Atadent-Radiology',{create:true});
+ const code=String(patient.national_code).replace(/[^0-9]/g,'');
+ if(!code)throw new Error('کد ملی بیمار معتبر نیست.');
+ const folder=await root.getDirectoryHandle(code,{create:true});
+ const original=String(file.name||'radiology-image').replace(/[\\/:*?"<>|]/g,'_');
+ const dot=original.lastIndexOf('.'),base=dot>0?original.slice(0,dot):original,ext=dot>0?original.slice(dot):'';
+ let name=original,n=1;
+ while(true){try{await folder.getFileHandle(name);name=base+'-'+(++n)+ext}catch(_){break}}
+ const handle=await folder.getFileHandle(name,{create:true});
+ const writable=await handle.createWritable();await writable.write(file);await writable.close();
+ return {file_name:name,relative_path:code+'/'+name};
+}
 async function openPatientFile(id){
  const p=(cache.patients||[]).find(x=>x.id===id);if(!p){alert('اطلاعات بیمار در حافظه صفحه پیدا نشد. صفحه بیماران را تازه‌سازی کنید.');return;}
- const root=$('modalRoot');
- const close=()=>root.innerHTML='';
- root.innerHTML=`<div class="modalback" id="patientFileBack"><div class="modal" style="width:min(850px,100%)"><div class="modalhead"><h3>پرونده الکترونیک · ${esc(p.full_name)}</h3><button class="close" id="patientFileClose">✕</button></div><div class="cards"><div class="stat"><small>شماره تماس</small><strong style="font-size:15px">${esc(p.phone||'—')}</strong></div><div class="stat"><small>کد ملی</small><strong style="font-size:15px">${esc(p.national_code||'—')}</strong></div></div><section class="panel"><div class="panelhead"><h3>سوابق پزشکی</h3></div><p>${esc(p.medical_history||'ثبت نشده')}</p></section><section class="panel"><div class="panelhead"><h3>یادداشت پرونده</h3></div><p>${esc(p.notes||'ثبت نشده')}</p></section><section class="panel"><div class="panelhead"><h3>تاریخچه مراجعات و خدمات</h3></div><div id="patientTreatmentsContent" class="empty">در حال دریافت سوابق…</div></section><div id="patientFileError" class="msg error" style="display:none"></div><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="patientFileClose2">بستن</button></div></div></div>`;
+ const root=$('modalRoot'),close=()=>root.innerHTML='';
+ const clinical=[
+  ['حساسیت‌های غذایی',p.food_allergies],['حساسیت‌های دارویی',p.drug_allergies],
+  ['بیماری‌های زمینه‌ای',p.underlying_conditions],['سوابق جراحی',p.surgery_history],
+  ['داروهای مصرفی',p.current_medications]
+ ];
+ const clinicalHtml=clinical.map(([label,value])=>'<div class="field"><label>'+label+'</label><div class="notice">'+esc(value||'ثبت نشده')+'</div></div>').join('');
+ const canManage=profile.role!=='doctor';
+ root.innerHTML=\`<div class="modalback" id="patientFileBack"><div class="modal" style="width:min(900px,100%)"><div class="modalhead"><h3>پرونده الکترونیک · \${esc(p.full_name)}</h3><button class="close" id="patientFileClose">✕</button></div><div class="cards"><div class="stat"><small>شماره تماس</small><strong style="font-size:15px">\${esc(p.phone||'—')}</strong></div><div class="stat"><small>کد ملی</small><strong style="font-size:15px">\${esc(p.national_code||'—')}</strong></div></div><section class="panel"><div class="panelhead"><h3>اطلاعات پزشکی</h3>\${canManage?'<button class="btn secondary small" id="editPatientMedical">ویرایش اطلاعات</button>':''}</div><div class="formgrid">\${clinicalHtml}</div></section><section class="panel"><div class="panelhead"><h3>تصاویر رادیولوژی</h3><div class="actions">\${canManage?'<button class="btn secondary small" id="radUpload">＋ آپلود عکس</button><button class="btn small" id="radAddLink">＋ افزودن لینک</button>':''}</div></div><input id="radFileInput" type="file" accept="image/*" multiple hidden><div id="radList" class="empty">در حال دریافت تصاویر…</div><p class="muted" style="font-size:11px">فایل‌های آپلودی در پوشه Atadent-Radiology و زیرپوشه کد ملی بیمار ذخیره می‌شوند؛ در دیتابیس فقط مسیر نسبی فایل ثبت می‌شود.</p></section><section class="panel"><div class="panelhead"><h3>یادداشت پرونده</h3></div><p>\${esc(p.notes||'ثبت نشده')}</p></section><section class="panel"><div class="panelhead"><h3>تاریخچه مراجعات و خدمات</h3></div><div id="patientTreatmentsContent" class="empty">در حال دریافت سوابق…</div></section><div id="patientFileError" class="msg error" style="display:none"></div><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="patientFileClose2">بستن</button></div></div></div>\`;
  $('patientFileClose').onclick=close;$('patientFileClose2').onclick=close;$('patientFileBack').onclick=e=>{if(e.target.id==='patientFileBack')close()};
+ if(canManage){
+  $('editPatientMedical').onclick=()=>patientModal(p);
+  $('radAddLink').onclick=()=>openModal('افزودن لینک رادیولوژی',\`<div class="formgrid">\${field('title','عنوان یا توضیح تصویر','text',{wide:true})}\${field('external_url','لینک تصویر','url',{required:true,wide:true,attrs:'dir="ltr" placeholder="https://..."'})}</div>\`,async fd=>{
+   const url=fd.get('external_url').trim();if(!/^https?:\\/\\//i.test(url))throw new Error('لینک باید با https:// یا http:// شروع شود.');
+   const r=await sb.from('patient_radiology').insert({patient_id:id,source_type:'link',title:fval(fd,'title'),external_url:url,created_by:currentUser.id});if(r.error)throw r.error;
+  },'ثبت لینک');
+  $('radUpload').onclick=()=>$('radFileInput').click();
+  $('radFileInput').onchange=async e=>{
+   const files=[...(e.target.files||[])];if(!files.length)return;
+   try{
+    for(const file of files){
+     if(!file.type.startsWith('image/'))throw new Error('فقط فایل تصویری قابل انتخاب است.');
+     const saved=await saveRadiologyLocalFile(p,file);
+     const r=await sb.from('patient_radiology').insert({patient_id:id,source_type:'uploaded',title:file.name,file_name:saved.file_name,relative_path:saved.relative_path,created_by:currentUser.id});
+     if(r.error)throw r.error;
+    }
+    alert('تصاویر در پوشه Atadent-Radiology ذخیره و مسیر آن‌ها در پرونده ثبت شد.');
+    await openPatientFile(id);
+   }catch(err){if(err?.name!=='AbortError')alert(friendlyError(err))}
+   finally{e.target.value=''}
+  };
+ }
+ try{
+  const {data:rad,error:radError}=await sb.from('patient_radiology').select('*').eq('patient_id',id).order('created_at',{ascending:false});
+  if(radError)throw radError;
+  const list=$('radList');
+  if(!rad?.length)list.innerHTML='<div class="empty">تصویری ثبت نشده است.</div>';
+  else list.innerHTML=table(['عنوان','نوع','نشانی / عملیات','تاریخ',''],rad.map(item=>'<tr><td>'+esc(item.title||item.file_name||'تصویر')+'</td><td>'+(item.source_type==='link'?'لینک اینترنتی':'فایل محلی')+'</td><td>'+(item.source_type==='link'?'<a href="'+esc(item.external_url)+'" target="_blank" rel="noopener">بازکردن تصویر</a>':'<span dir="ltr">'+esc(item.relative_path)+'</span> <button class="btn secondary small" data-rad-open="'+esc(item.id)+'">بازکردن</button>')+'</td><td>'+dateFa(item.created_at)+'</td><td>'+(canManage?'<button class="btn danger small" data-rad-delete="'+esc(item.id)+'">حذف</button>':'')+'</td></tr>').join(''));
+  list.querySelectorAll('[data-rad-open]').forEach(b=>b.onclick=async()=>{const item=rad.find(x=>x.id===b.dataset.radOpen);try{await openRadiologyLocalFile(item.relative_path,item.file_name)}catch(err){if(err?.name!=='AbortError')alert(friendlyError(err))}});
+  list.querySelectorAll('[data-rad-delete]').forEach(b=>b.onclick=async()=>{const item=rad.find(x=>x.id===b.dataset.radDelete);if(!item||!confirm('این نشانی از پرونده بیمار حذف شود؟ فایل اصلی از پوشه دستگاه پاک نمی‌شود.'))return;const r=await sb.from('patient_radiology').delete().eq('id',item.id);if(r.error)alert(friendlyError(r.error));else await openPatientFile(id)});
+ }catch(err){const box=$('radList');if(box)box.textContent='دریافت تصاویر با خطا روبه‌رو شد: '+friendlyError(err)}
  try{
   let treatments=[];
-  if(profile.role==='doctor'){
-   const r=await sb.rpc('get_my_treatments');if(r.error)throw r.error;treatments=(r.data||[]).filter(t=>t.patient_id===id);
-  }else treatments=await query('treatments','*',{order:'treatment_date'});
+  if(profile.role==='doctor'){const r=await sb.rpc('get_my_treatments');if(r.error)throw r.error;treatments=(r.data||[]).filter(t=>t.patient_id===id)}
+  else treatments=await query('treatments','*',{order:'treatment_date'});
   treatments=treatments.filter(t=>t.patient_id===id).sort((a,b)=>new Date(b.treatment_date)-new Date(a.treatment_date));
   const [doctors,services]=await Promise.all([query('doctors','id,full_name'),query('services','id,title')]);
-  const rows=treatments.map(t=>`<tr><td>${dateFa(t.treatment_date)}</td><td>${esc(doctors.find(d=>d.id===t.doctor_id)?.full_name||'—')}</td><td>${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>${esc(t.description||'—')}</td>${profile.role==='doctor'?'':`<td>${money(t.gross_amount||0)}</td><td>${money(t.discount_amount||0)}</td>`}</tr>`).join('');
+  const rows=treatments.map(t=>\`<tr><td>\${dateFa(t.treatment_date)}</td><td>\${esc(doctors.find(d=>d.id===t.doctor_id)?.full_name||'—')}</td><td>\${esc(services.find(x=>x.id===t.service_id)?.title||t.description||'—')}</td><td>\${esc(t.description||'—')}</td>\${profile.role==='doctor'?'':\`<td>\${money(t.gross_amount||0)}</td><td>\${money(t.discount_amount||0)}</td>\`}</tr>\`).join('');
   const headers=profile.role==='doctor'?['تاریخ','پزشک','خدمت','شرح']:['تاریخ','پزشک','خدمت','شرح','مبلغ اولیه','تخفیف'];
   $('patientTreatmentsContent').outerHTML=table(headers,rows);
- }catch(err){
-  const box=$('patientFileError');if(box){box.style.display='block';box.textContent='پرونده باز شد، اما دریافت سوابق درمانی با خطا روبه‌رو شد: '+friendlyError(err);}
-  const content=$('patientTreatmentsContent');if(content)content.textContent='سوابق درمانی بارگذاری نشد.';
- }
+ }catch(err){const box=$('patientFileError');if(box){box.style.display='block';box.textContent='پرونده باز شد، اما دریافت سوابق درمانی با خطا روبه‌رو شد: '+friendlyError(err)}const content=$('patientTreatmentsContent');if(content)content.textContent='سوابق درمانی بارگذاری نشد.'}
 }
 // Function declaration is already globally available; do not wrap it and recurse.
 async function patientModal(x=null){
  const insuranceCompanies=cache.insuranceCompanies||await query('insurance_companies','id,name');
  const insuranceOptions=[{value:'',label:'بدون بیمه'},...insuranceCompanies.map(i=>({value:i.id,label:i.name}))];
- openModal(x?'ویرایش پرونده بیمار':'ثبت بیمار جدید',`<div class="formgrid">${field('full_name','نام و نام خانوادگی','text',{required:true,value:x?.full_name})}${field('phone','شماره تماس','tel',{value:x?.phone})}${field('national_code','کد ملی','text',{value:x?.national_code,attrs:'inputmode="numeric" pattern="[0-9۰-۹٠-٩]*" maxlength="10"'})}${field('gender','جنسیت','select',{value:x?.gender||'',options:[{value:'',label:'انتخاب نشده'},{value:'male',label:'مرد'},{value:'female',label:'زن'}]})}${field('primary_insurance_id','بیمه اصلی','select',{value:x?.primary_insurance_id||'',options:insuranceOptions})}${field('supplementary_insurance_id','بیمه تکمیلی','select',{value:x?.supplementary_insurance_id||'',options:insuranceOptions})}${field('medical_history','سوابق پزشکی','textarea',{value:x?.medical_history,wide:true})}${field('notes','یادداشت','textarea',{value:x?.notes,wide:true})}</div>`,async fd=>{const obj={full_name:fd.get('full_name').trim(),phone:fval(fd,'phone'),national_code:fval(fd,'national_code'),gender:fval(fd,'gender'),primary_insurance_id:fval(fd,'primary_insurance_id')||null,supplementary_insurance_id:fval(fd,'supplementary_insurance_id')||null,medical_history:fval(fd,'medical_history'),notes:fval(fd,'notes')};let r=x?await sb.from('patients').update(obj).eq('id',x.id):await sb.from('patients').insert({...obj,created_by:currentUser.id});if(r.error)throw r.error});
+ openModal(x?'ویرایش پرونده بیمار':'ثبت بیمار جدید',\`<div class="formgrid">\${field('full_name','نام و نام خانوادگی','text',{required:true,value:x?.full_name})}\${field('phone','شماره تماس','tel',{value:x?.phone})}\${field('national_code','کد ملی','text',{value:x?.national_code,attrs:'inputmode="numeric" pattern="[0-9۰-۹٠-٩]*" maxlength="10"'})}\${field('gender','جنسیت','select',{value:x?.gender||'',options:[{value:'',label:'انتخاب نشده'},{value:'male',label:'مرد'},{value:'female',label:'زن'}]})}\${field('primary_insurance_id','بیمه اصلی','select',{value:x?.primary_insurance_id||'',options:insuranceOptions})}\${field('supplementary_insurance_id','بیمه تکمیلی','select',{value:x?.supplementary_insurance_id||'',options:insuranceOptions})}<div class="field wide"><h3 style="margin:8px 0">اطلاعات پزشکی</h3></div>\${field('food_allergies','حساسیت‌های غذایی','textarea',{value:x?.food_allergies,wide:true})}\${field('drug_allergies','حساسیت‌های دارویی','textarea',{value:x?.drug_allergies,wide:true})}\${field('underlying_conditions','بیماری‌های زمینه‌ای','textarea',{value:x?.underlying_conditions,wide:true})}\${field('surgery_history','سوابق جراحی','textarea',{value:x?.surgery_history,wide:true})}\${field('current_medications','داروهای مصرفی','textarea',{value:x?.current_medications,wide:true})}\${field('notes','یادداشت','textarea',{value:x?.notes,wide:true})}</div>\`,async fd=>{
+  const obj={full_name:fd.get('full_name').trim(),phone:fval(fd,'phone'),national_code:fval(fd,'national_code'),gender:fval(fd,'gender'),primary_insurance_id:fval(fd,'primary_insurance_id')||null,supplementary_insurance_id:fval(fd,'supplementary_insurance_id')||null,food_allergies:fval(fd,'food_allergies'),drug_allergies:fval(fd,'drug_allergies'),underlying_conditions:fval(fd,'underlying_conditions'),surgery_history:fval(fd,'surgery_history'),current_medications:fval(fd,'current_medications'),notes:fval(fd,'notes')};
+  const r=x?await sb.from('patients').update(obj).eq('id',x.id):await sb.from('patients').insert({...obj,created_by:currentUser.id});if(r.error)throw r.error;
+ });
  const code=$('modalForm').elements.national_code;if(code){code.addEventListener('input',()=>{code.value=code.value.replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[^0-9]/g,'').slice(0,10)});}
 }
 window.editPatient=id=>patientModal(cache.patients.find(x=>x.id===id));
@@ -804,7 +869,7 @@ async function backupPage(){
    const appointments=d.appointments.filter(x=>inRange(x.appointment_at)),installments=d.invoice_installments.filter(x=>inRange(x.due_date));
    const fmtDate=x=>x?dateFa(x):'',sheets=[];
    const add=(name,rows)=>sheets.push([name,rows]);
-   add('بیماران',patients.map(x=>({'نام بیمار':x.full_name,'کد ملی':x.national_code,'تلفن':x.phone,'جنسیت':x.gender,'بیمه اصلی':iMap.get(x.primary_insurance_id)?.name||'','بیمه تکمیلی':iMap.get(x.supplementary_insurance_id)?.name||'','سوابق پزشکی':x.medical_history,'یادداشت':x.notes,'تاریخ ثبت':fmtDate(x.created_at)})));
+   add('بیماران',patients.map(x=>({'نام بیمار':x.full_name,'کد ملی':x.national_code,'تلفن':x.phone,'جنسیت':x.gender,'بیمه اصلی':iMap.get(x.primary_insurance_id)?.name||'','بیمه تکمیلی':iMap.get(x.supplementary_insurance_id)?.name||'','حساسیت غذایی':x.food_allergies,'حساسیت دارویی':x.drug_allergies,'بیماری‌های زمینه‌ای':x.underlying_conditions,'سوابق جراحی':x.surgery_history,'داروهای مصرفی':x.current_medications,'یادداشت':x.notes,'تاریخ ثبت':fmtDate(x.created_at)})));
    add('پزشکان',doctors.map(x=>({'نام پزشک':x.full_name,'تخصص':x.specialty,'تلفن':x.phone,'درصد سهم':Number(x.share_percent||0),'وضعیت':x.is_active?'فعال':'غیرفعال'})));
    add('خدمات',services.map(x=>({'عنوان خدمت':x.title,'شرح':x.description,'قیمت پیش‌فرض (تومان)':Number(x.default_price||0),'وضعیت':x.is_active?'فعال':'غیرفعال'})));
    const treatmentRows=ts.map(x=>({'تاریخ':fmtDate(x.treatment_date),'شماره فاکتور':x.invoice_number||invoiceMap.get(x.invoice_id)?.invoice_number||'','بیمار':pMap.get(x.patient_id)?.full_name||'','پزشک':dMap.get(x.doctor_id)?.full_name||'','خدمت':sMap.get(x.service_id)?.title||x.description||'','مبلغ ناخالص':Number(x.gross_amount||0),'تخفیف':Number(x.discount_amount||0),'مبلغ خالص':Number(x.gross_amount||0)-Number(x.discount_amount||0),'درصد سهم پزشک':Number(x.doctor_share_percent||0),'سهم پزشک':Number(x.doctor_share_total_amount||0),'مانده بیمار':Number(x.patient_balance||0),'وضعیت پرداخت':x.payment_status||'','بیمه':iMap.get(x.insurance_company_id)?.name||'','مطالبه بیمه':Number(x.insurance_requested_amount||0),'وضعیت مطالبه':x.insurance_claim_status||''}));
