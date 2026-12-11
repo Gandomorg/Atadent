@@ -426,8 +426,7 @@ async function openPatientFile(id){
   $('radFileInput').onchange=async e=>{
    const files=[...(e.target.files||[])];if(!files.length)return;
    try{
-    if(!window.showDirectoryPicker)throw new Error('انتخاب پوشه و کپی مستقیم فایل در این محیط پشتیبانی نمی‌شود.');
-    const parent=await window.showDirectoryPicker({mode:'readwrite'});
+    const parent=await getRadiologyParent();
     for(const file of files){
      if(!file.type.startsWith('image/'))throw new Error('فقط فایل تصویری قابل انتخاب است.');
      const saved=await saveRadiologyLocalFile(p,file,parent);
