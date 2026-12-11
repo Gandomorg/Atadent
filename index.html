@@ -97,7 +97,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   if(started)return;
   started=true;
   forceTimer=setTimeout(hide,12000);
-  setTimeout(freezeLastVisibleFrame,3900);
+  setTimeout(freezeLastVisibleFrame,6200);
   if(window.__atadentReady&&typeof window.__atadentReady.then==='function'){
    window.__atadentReady.then(function(){appReady=true;finish()},function(){appReady=true;finish()});
   }else if(window.__atadentReadyDone){appReady=true;finish()}
