@@ -338,10 +338,16 @@ async function patientsPage(){
  bindSearch();
 }
 const RADIOLOGY_HANDLE_DB='atadent-local-handles';
+const RADIOLOGY_DEVICE_KEY='atadent-radiology-device-id';
+function getRadiologyDeviceId(){
+ let id=localStorage.getItem(RADIOLOGY_DEVICE_KEY);
+ if(!id){id=crypto.randomUUID?crypto.randomUUID():'dev-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);localStorage.setItem(RADIOLOGY_DEVICE_KEY,id)}
+ return id;
+}
 function openRadiologyHandleDB(){
  return new Promise((resolve,reject)=>{
-  const request=indexedDB.open(RADIOLOGY_HANDLE_DB,1);
-  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('handles'))db.createObjectStore('handles')};
+  const request=indexedDB.open(RADIOLOGY_HANDLE_DB,2);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('handles'))db.createObjectStore('handles');if(!db.objectStoreNames.contains('files'))db.createObjectStore('files')};
   request.onsuccess=()=>resolve(request.result);
   request.onerror=()=>reject(request.error||new Error('ذخیره تنظیم پوشه ممکن نشد.'));
  });
@@ -357,32 +363,84 @@ async function getSavedRadiologyParent(){
 async function saveRadiologyParent(handle){
  const db=await openRadiologyHandleDB();
  return new Promise((resolve,reject)=>{
-  const tx=db.transaction('handles','readwrite');
-  tx.objectStore('handles').put(handle,'radiology-parent');
+  const tx=db.transaction('handles','readwrite');tx.objectStore('handles').put(handle,'radiology-parent');
   tx.oncomplete=()=>{db.close();resolve()};
   tx.onerror=()=>{db.close();reject(tx.error||new Error('ذخیره پوشه انتخاب‌شده ناموفق بود.'))};
  });
 }
-async function getRadiologyParent(){return null}
-async function openRadiologyLocalFile(relativePath,fileName){
- const path=String(relativePath||'');
- if(path.includes('/')&&path.split('/')[0].length===36){
-  const {data,error}=await sb.storage.from('patient-radiology').createSignedUrl(path,300);
-  if(error)throw error;
-  window.open(data.signedUrl,'_blank','noopener');
-  return;
- }
- throw new Error('این تصویر با روش ذخیره‌سازی قدیمی روی دستگاه ذخیره شده است؛ برای مشاهده آن باید از همان دستگاه قبلی استفاده کنید.');
+async function getRadiologyParent(){
+ const handle=await getSavedRadiologyParent();if(!handle)return null;
+ try{let permission=await handle.queryPermission({mode:'readwrite'});if(permission!=='granted')permission=await handle.requestPermission({mode:'readwrite'});return permission==='granted'?handle:null}catch(_){return null}
+}
+async function chooseRadiologyParent(){
+ if(!('showDirectoryPicker' in window))return null;
+ const handle=await window.showDirectoryPicker({id:'atadent-radiology',mode:'readwrite'});await saveRadiologyParent(handle);return handle;
+}
+function radiologyPatientFolderName(patientId){return 'Patient_'+String(patientId)}
+async function storeRadiologyBlob(deviceId,path,file){
+ const db=await openRadiologyHandleDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('files','readwrite');
+  tx.objectStore('files').put({blob:file,file_name:file.name||'radiology-image',type:file.type||'image/jpeg',saved_at:new Date().toISOString()},deviceId+'|'+path);
+  tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error||new Error('ذخیره تصویر روی همین دستگاه ناموفق بود.'))};
+ });
+}
+async function readRadiologyBlob(deviceId,path){
+ const db=await openRadiologyHandleDB();
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction('files','readonly').objectStore('files').get(deviceId+'|'+path);
+  request.onsuccess=()=>{const value=request.result;db.close();resolve(value||null)};
+  request.onerror=()=>{db.close();reject(request.error)};
+ });
 }
 async function saveRadiologyLocalFile(patient,file){
  if(!patient.id)throw new Error('شناسه بیمار معتبر نیست.');
  if(!file.type.startsWith('image/'))throw new Error('فقط فایل تصویری قابل انتخاب است.');
  if(file.size>10*1024*1024)throw new Error('حجم تصویر نباید بیشتر از ۱۰ مگابایت باشد.');
- const safe=String(file.name||'radiology-image').replace(/[^a-zA-Z0-9._-]/g,'_');
- const path=patient.id+'/'+Date.now()+'-'+safe;
- const {error}=await sb.storage.from('patient-radiology').upload(path,file,{contentType:file.type,upsert:false});
- if(error)throw error;
- return {file_name:file.name||safe,relative_path:path};
+ const deviceId=getRadiologyDeviceId(),safe=String(file.name||'radiology-image').replace(/[^a-zA-Z0-9._-]/g,'_');
+ const fileName=Date.now()+'-'+safe,relativePath=radiologyPatientFolderName(patient.id)+'/'+fileName;
+ const parent=await getRadiologyParent();
+ if(parent){
+  const patientDir=await parent.getDirectoryHandle(radiologyPatientFolderName(patient.id),{create:true});
+  const fileHandle=await patientDir.getFileHandle(fileName,{create:true}),writable=await fileHandle.createWritable();
+  await writable.write(file);await writable.close();
+  return {file_name:file.name||safe,relative_path:relativePath,device_id:deviceId,storage_backend:'device-folder'};
+ }
+ await storeRadiologyBlob(deviceId,relativePath,file);
+ return {file_name:file.name||safe,relative_path:relativePath,device_id:deviceId,storage_backend:'device-indexeddb'};
+}
+async function openRadiologyLocalFile(item){
+ if(item.storage_backend==='cloud'||(!item.storage_backend&&String(item.relative_path||'').split('/')[0]?.length===36)){
+  const {data,error}=await sb.storage.from('patient-radiology').createSignedUrl(item.relative_path,300);if(error)throw error;
+  const opened=window.open(data.signedUrl,'_blank','noopener');if(!opened)throw new Error('مرورگر پنجره نمایش عکس را مسدود کرد؛ اجازه بازشدن پنجره را فعال کنید.');return;
+ }
+ const deviceId=getRadiologyDeviceId();
+ if(!item.device_id||item.device_id!==deviceId)throw new Error('این عکس روی دستگاه دیگری ذخیره شده است و از این دستگاه قابل مشاهده نیست.');
+ let blob=null;
+ if(item.storage_backend==='device-folder'){
+  const parent=await getRadiologyParent();
+  if(!parent)throw new Error('پوشه تصاویر این دستگاه در دسترس نیست. از گزینه «انتخاب پوشه تصاویر» همان پوشه Atadent را دوباره معرفی کنید.');
+  const parts=String(item.relative_path||'').split('/');if(parts.length!==2)throw new Error('مسیر ثبت‌شده تصویر معتبر نیست.');
+  const dir=await parent.getDirectoryHandle(parts[0]),handle=await dir.getFileHandle(parts[1]);blob=await handle.getFile();
+ }else{
+  const saved=await readRadiologyBlob(deviceId,item.relative_path);blob=saved?.blob||null;
+ }
+ if(!blob)throw new Error('فایل تصویر در محل ذخیره‌سازی این دستگاه پیدا نشد.');
+ const url=URL.createObjectURL(blob),opened=window.open(url,'_blank');
+ if(!opened){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.click()}
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+async function importRadiologyPatientFolder(patient,handle){
+ const deviceId=getRadiologyDeviceId();let dir;
+ try{dir=await handle.getDirectoryHandle(radiologyPatientFolderName(patient.id))}catch(_){return 0}
+ const {data:existing,error}=await sb.from('patient_radiology').select('relative_path,device_id').eq('patient_id',patient.id).eq('device_id',deviceId);if(error)throw error;
+ const known=new Set((existing||[]).map(x=>x.relative_path));let added=0;
+ for await(const [name,entry] of dir.entries()){
+  if(entry.kind!=='file'||! /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(name))continue;
+  const path=radiologyPatientFolderName(patient.id)+'/'+name;if(known.has(path))continue;
+  const r=await sb.from('patient_radiology').insert({patient_id:patient.id,source_type:'uploaded',title:name,file_name:name,relative_path:path,device_id:deviceId,storage_backend:'device-folder',created_by:currentUser.id});if(r.error)throw r.error;added++;
+ }
+ return added;
 }
 async function openPatientFile(id){
  const p=(cache.patients||[]).find(x=>x.id===id);if(!p){alert('اطلاعات بیمار در حافظه صفحه پیدا نشد. صفحه بیماران را تازه‌سازی کنید.');return;}
@@ -394,7 +452,7 @@ async function openPatientFile(id){
  ];
  const clinicalHtml=clinical.map(([label,value])=>'<div class="field"><label>'+label+'</label><div class="notice">'+esc(value||'ثبت نشده')+'</div></div>').join('');
  const canManage=profile.role!=='doctor';
- root.innerHTML=`<div class="modalback" id="patientFileBack"><div class="modal" style="width:min(900px,100%)"><div class="modalhead"><h3>پرونده الکترونیک · ${esc(p.full_name)}</h3><button class="close" id="patientFileClose">✕</button></div><div class="cards"><div class="stat"><small>شماره تماس</small><strong style="font-size:15px">${esc(p.phone||'—')}</strong></div><div class="stat"><small>کد ملی</small><strong style="font-size:15px">${esc(p.national_code||'—')}</strong></div></div><section class="panel"><div class="panelhead"><h3>اطلاعات پزشکی</h3>${canManage?'<button class="btn secondary small" id="editPatientMedical">ویرایش اطلاعات</button>':''}</div><div class="formgrid">${clinicalHtml}</div></section><section class="panel"><div class="panelhead"><h3>تصاویر رادیولوژی</h3><div class="actions">${canManage?'<button class="btn secondary small" id="radUpload">＋ آپلود عکس</button><button class="btn small" id="radAddLink">＋ افزودن لینک</button>':''}</div></div><input id="radFileInput" type="file" accept="image/*" multiple hidden><div id="radList" class="empty">در حال دریافت تصاویر…</div><p class="muted" style="font-size:11px">فایل‌های آپلودی در پوشه Atadent-Radiology و زیرپوشه کد ملی بیمار ذخیره می‌شوند؛ در دیتابیس فقط مسیر نسبی فایل ثبت می‌شود.</p></section><section class="panel"><div class="panelhead"><h3>یادداشت پرونده</h3></div><p>${esc(p.notes||'ثبت نشده')}</p></section><section class="panel"><div class="panelhead"><h3>تاریخچه مراجعات و خدمات</h3></div><div id="patientTreatmentsContent" class="empty">در حال دریافت سوابق…</div></section><div id="patientFileError" class="msg error" style="display:none"></div><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="patientFileClose2">بستن</button></div></div></div>`;
+ root.innerHTML=`<div class="modalback" id="patientFileBack"><div class="modal" style="width:min(900px,100%)"><div class="modalhead"><h3>پرونده الکترونیک · ${esc(p.full_name)}</h3><button class="close" id="patientFileClose">✕</button></div><div class="cards"><div class="stat"><small>شماره تماس</small><strong style="font-size:15px">${esc(p.phone||'—')}</strong></div><div class="stat"><small>کد ملی</small><strong style="font-size:15px">${esc(p.national_code||'—')}</strong></div></div><section class="panel"><div class="panelhead"><h3>اطلاعات پزشکی</h3>${canManage?'<button class="btn secondary small" id="editPatientMedical">ویرایش اطلاعات</button>':''}</div><div class="formgrid">${clinicalHtml}</div></section><section class="panel"><div class="panelhead"><h3>تصاویر رادیولوژی</h3><div class="actions">${canManage?'<button class="btn secondary small" id="radUpload">＋ آپلود عکس</button><button class="btn ghost small" id="radSetFolder">انتخاب پوشه تصاویر</button><button class="btn small" id="radAddLink">＋ افزودن لینک</button>':''}</div></div><input id="radFileInput" type="file" accept="image/*" multiple hidden><div id="radList" class="empty">در حال دریافت تصاویر…</div><p class="muted" style="font-size:11px">عکس‌ها در پوشه Atadent و پوشه اختصاصی شناسه هر بیمار، روی همین دستگاه ذخیره می‌شوند. در مرورگرهایی که انتخاب پوشه واقعی ندارند، ذخیره‌سازی محلی امن همین دستگاه استفاده می‌شود.</p></section><section class="panel"><div class="panelhead"><h3>یادداشت پرونده</h3></div><p>${esc(p.notes||'ثبت نشده')}</p></section><section class="panel"><div class="panelhead"><h3>تاریخچه مراجعات و خدمات</h3></div><div id="patientTreatmentsContent" class="empty">در حال دریافت سوابق…</div></section><div id="patientFileError" class="msg error" style="display:none"></div><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="patientFileClose2">بستن</button></div></div></div>`;
  $('patientFileClose').onclick=close;$('patientFileClose2').onclick=close;$('patientFileBack').onclick=e=>{if(e.target.id==='patientFileBack')close()};
  if(canManage){
   $('editPatientMedical').onclick=()=>patientModal(p);
@@ -402,16 +460,30 @@ async function openPatientFile(id){
    const url=fd.get('external_url').trim();if(!(url.startsWith('https://')||url.startsWith('http://')))throw new Error('لینک باید با https:// یا http:// شروع شود.');
    const r=await sb.from('patient_radiology').insert({patient_id:id,source_type:'link',title:fval(fd,'title'),external_url:url,created_by:currentUser.id});if(r.error)throw r.error;
   },'ثبت لینک');
-  $('radUpload').onclick=()=>$('radFileInput').click();
+  $('radSetFolder').onclick=async()=>{
+   try{
+    if(!('showDirectoryPicker' in window))throw new Error('این مرورگر انتخاب پوشه واقعی را پشتیبانی نمی‌کند؛ عکس‌ها در حافظه محلی امن همین دستگاه ذخیره می‌شوند.');
+    const handle=await chooseRadiologyParent(),added=await importRadiologyPatientFolder(p,handle);
+    alert('پوشه تصاویر این دستگاه ثبت شد.'+(added?' '+faNum(added)+' عکس موجود به پرونده بیمار اضافه شد.':' پوشه بیمار فعلاً عکس قابل شناسایی نداشت.'));
+    await openPatientFile(id);
+   }catch(err){if(err?.name!=='AbortError')alert(friendlyError(err))}
+  };
+  $('radUpload').onclick=async()=>{
+   try{
+    const handle=await getRadiologyParent();
+    if(!handle&&'showDirectoryPicker' in window)await chooseRadiologyParent();
+    $('radFileInput').click();
+   }catch(err){if(err?.name!=='AbortError')alert(friendlyError(err))}
+  };
   $('radFileInput').onchange=async e=>{
    const files=[...(e.target.files||[])];if(!files.length)return;
    try{
     for(const file of files){
      const saved=await saveRadiologyLocalFile(p,file);
-     const r=await sb.from('patient_radiology').insert({patient_id:id,source_type:'uploaded',title:file.name,file_name:saved.file_name,relative_path:saved.relative_path,created_by:currentUser.id});
+     const r=await sb.from('patient_radiology').insert({patient_id:id,source_type:'uploaded',title:file.name,file_name:saved.file_name,relative_path:saved.relative_path,device_id:saved.device_id,storage_backend:saved.storage_backend,created_by:currentUser.id});
      if(r.error)throw r.error;
     }
-    alert('تصاویر با موفقیت در فضای امن آتادنت ذخیره شدند.');
+    alert('تصاویر روی همین دستگاه ذخیره و مشخصاتشان در پرونده ثبت شد.');
     await openPatientFile(id);
    }catch(err){if(err?.name!=='AbortError')alert(friendlyError(err))}
    finally{e.target.value=''}
@@ -422,8 +494,12 @@ async function openPatientFile(id){
   if(radError)throw radError;
   const list=$('radList');
   if(!rad?.length)list.innerHTML='<div class="empty">تصویری ثبت نشده است.</div>';
-  else list.innerHTML=table(['عنوان','نوع','نشانی / عملیات','تاریخ',''],rad.map(item=>'<tr><td>'+esc(item.title||item.file_name||'تصویر')+'</td><td>'+(item.source_type==='link'?'لینک اینترنتی':'فایل محلی')+'</td><td>'+(item.source_type==='link'?'<a href="'+esc(item.external_url)+'" target="_blank" rel="noopener">بازکردن تصویر</a>':'<span dir="ltr">'+esc(item.relative_path)+'</span> <button class="btn secondary small" data-rad-open="'+esc(item.id)+'">بازکردن</button>')+'</td><td>'+dateFa(item.created_at)+'</td><td>'+(canManage?'<button class="btn danger small" data-rad-delete="'+esc(item.id)+'">حذف</button>':'')+'</td></tr>').join(''));
-  list.querySelectorAll('[data-rad-open]').forEach(b=>b.onclick=async()=>{const item=rad.find(x=>x.id===b.dataset.radOpen);try{await openRadiologyLocalFile(item.relative_path,item.file_name)}catch(err){if(err?.name!=='AbortError')alert(friendlyError(err))}});
+  else list.innerHTML=table(['عنوان','نوع','محل ذخیره / عملیات','تاریخ',''],rad.map(item=>{
+   const local=item.source_type==='uploaded'&&item.storage_backend!=='cloud'&&item.device_id===getRadiologyDeviceId();
+   const kind=item.source_type==='link'?'لینک اینترنتی':item.storage_backend==='cloud'?'فضای ابری (تصاویر قبلی)':local?'همین دستگاه':'دستگاه دیگر';
+   return '<tr><td>'+esc(item.title||item.file_name||'تصویر')+'</td><td>'+kind+'</td><td>'+(item.source_type==='link'?'<a href="'+esc(item.external_url)+'" target="_blank" rel="noopener">بازکردن تصویر</a>':'<span dir="ltr">'+esc(item.relative_path||'')+'</span> <button class="btn secondary small" data-rad-open="'+esc(item.id)+'">بازکردن</button>')+'</td><td>'+dateFa(item.created_at)+'</td><td>'+(canManage?'<button class="btn danger small" data-rad-delete="'+esc(item.id)+'">حذف</button>':'')+'</td></tr>';
+  }).join(''));
+  list.querySelectorAll('[data-rad-open]').forEach(b=>b.onclick=async()=>{const item=rad.find(x=>x.id===b.dataset.radOpen);try{await openRadiologyLocalFile(item)}catch(err){if(err?.name!=='AbortError')alert(friendlyError(err))}});
   list.querySelectorAll('[data-rad-delete]').forEach(b=>b.onclick=async()=>{const item=rad.find(x=>x.id===b.dataset.radDelete);if(!item||!confirm('این نشانی از پرونده بیمار حذف شود؟ فایل اصلی از پوشه دستگاه پاک نمی‌شود.'))return;const r=await sb.from('patient_radiology').delete().eq('id',item.id);if(r.error)alert(friendlyError(r.error));else await openPatientFile(id)});
  }catch(err){const box=$('radList');if(box)box.textContent='دریافت تصاویر با خطا روبه‌رو شد: '+friendlyError(err)}
  try{
