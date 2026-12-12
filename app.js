@@ -466,14 +466,6 @@ async function openPatientFile(id){
    const url=fd.get('external_url').trim();if(!(url.startsWith('https://')||url.startsWith('http://')))throw new Error('لینک باید با https:// یا http:// شروع شود.');
    const r=await sb.from('patient_radiology').insert({patient_id:id,source_type:'link',title:fval(fd,'title'),external_url:url,created_by:currentUser.id});if(r.error)throw r.error;
   },'ثبت لینک');
-  $('radSetFolder').onclick=async()=>{
-   try{
-    if(!('showDirectoryPicker' in window))throw new Error('این مرورگر انتخاب پوشه واقعی را پشتیبانی نمی‌کند؛ عکس‌ها در حافظه محلی امن همین دستگاه ذخیره می‌شوند.');
-    const handle=await chooseRadiologyParent(),added=await importRadiologyPatientFolder(p,handle);
-    alert('پوشه تصاویر این دستگاه ثبت شد.'+(added?' '+faNum(added)+' عکس موجود به پرونده بیمار اضافه شد.':' پوشه بیمار فعلاً عکس قابل شناسایی نداشت.'));
-    await openPatientFile(id);
-   }catch(err){if(err?.name!=='AbortError')alert(friendlyError(err))}
-  };
   $('radUpload').onclick=async()=>{
    try{
     const handle=await getRadiologyParent();
@@ -495,6 +487,14 @@ async function openPatientFile(id){
    finally{e.target.value=''}
   };
  }
+  $('radSetFolder').onclick=async()=>{
+   try{
+    if(!('showDirectoryPicker' in window))throw new Error('این مرورگر انتخاب پوشه واقعی را پشتیبانی نمی‌کند؛ عکس‌ها در حافظه محلی امن همین دستگاه ذخیره می‌شوند.');
+    const handle=await chooseRadiologyParent(),added=await importRadiologyPatientFolder(p,handle);
+    alert('پوشه تصاویر این دستگاه ثبت شد.'+(added?' '+faNum(added)+' عکس موجود به پرونده بیمار اضافه شد.':' پوشه بیمار فعلاً عکس قابل شناسایی نداشت.'));
+    await openPatientFile(id);
+   }catch(err){if(err?.name!=='AbortError')alert(friendlyError(err))}
+  };
  try{
   const {data:rad,error:radError}=await sb.from('patient_radiology').select('*').eq('patient_id',id).order('created_at',{ascending:false});
   if(radError)throw radError;
