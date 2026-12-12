@@ -375,7 +375,8 @@ async function getRadiologyParent(){
 async function chooseRadiologyParent(){
  if(!('showDirectoryPicker' in window))return null;
  const selected=await window.showDirectoryPicker({id:'atadent-radiology',mode:'readwrite'});
- const handle=selected.name.toLowerCase()==='atadent'?selected:await selected.getDirectoryHandle('Atadent',{create:true});
+ let handle=selected;
+ if(selected.name.toLowerCase()!=='atadent'){try{handle=await selected.getDirectoryHandle('Atadent')}catch(_){handle=await selected.getDirectoryHandle('Atadent',{create:true})}}
  await saveRadiologyParent(handle);return handle;
 }
 function radiologyPatientFolderName(patientId){return 'Patient_'+String(patientId)}
