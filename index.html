@@ -32,48 +32,55 @@
  var started=false,frameFrozen=false,minElapsed=false,appReady=!!window.__atadentReadyDone;
  function hide(){if(s.classList.contains('mw-hide'))return;s.classList.add('mw-hide');setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s)},600)}
  function finish(){if(minElapsed&&appReady)hide()}
- function freezeWithCanvas(source,w,h){
+ function showFrame(frame){
   if(frameFrozen)return;
-  frameFrozen=true;
   try{
-   var c=document.createElement('canvas');c.width=w;c.height=h;
-   c.getContext('2d').drawImage(source,0,0,w,h);
-   c.style.cssText='display:block;width:100vw;height:100dvh;object-fit:contain';
-   img.replaceWith(c);
-  }catch(e){console.warn('Splash frame freeze failed:',e)}
-  minElapsed=true;finish();
+   var w=frame.displayWidth||frame.codedWidth,h=frame.displayHeight||frame.codedHeight;
+   var c=s.querySelector('canvas');
+   if(!c){c=document.createElement('canvas');c.width=w;c.height=h;c.style.cssText='display:block;width:100vw;height:100dvh;object-fit:contain';img.replaceWith(c)}
+   var ctx=c.getContext('2d');
+   if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+   ctx.drawImage(frame,0,0,w,h);
+  }catch(e){console.warn('GIF frame render failed:',e)}
  }
- async function freezeAtActualLastFrame(){
-  if(frameFrozen)return;
-  if('ImageDecoder' in window){
-   try{
-    var response=await fetch('./logo.gif',{cache:'force-cache'});
-    if(!response.ok)throw new Error('GIF fetch failed');
-    var buffer=await response.arrayBuffer();
-    var decoder=new ImageDecoder({data:buffer,type:'image/gif'});
-    await decoder.tracks.ready;
-    var track=decoder.tracks.selectedTrack;
-    var last=await decoder.decode({frameIndex:track.frameCount-1});
-    freezeWithCanvas(last.image,last.image.displayWidth||last.image.codedWidth,last.image.displayHeight||last.image.codedHeight);
-    last.image.close();decoder.close();
-    return;
-   }catch(e){console.warn('Exact last GIF frame unavailable; using visible frame:',e)}
-  }
-  setTimeout(function(){if(!frameFrozen&&img.isConnected&&img.naturalWidth)freezeWithCanvas(img,img.naturalWidth,img.naturalHeight)},6200);
+ async function playOnceAndHoldLast(){
+  if(!('ImageDecoder' in window))return false;
+  var decoder;
+  try{
+   var response=await fetch('./logo.gif',{cache:'force-cache'});
+   if(!response.ok)throw new Error('GIF fetch failed');
+   decoder=new ImageDecoder({data:await response.arrayBuffer(),type:'image/gif'});
+   await decoder.tracks.ready;
+   var track=decoder.tracks.selectedTrack,total=track.frameCount;
+   if(!total)throw new Error('GIF has no frames');
+   for(var index=0;index<total;index++){
+    var result=await decoder.decode({frameIndex:index});
+    showFrame(result.image);
+    var duration=result.image.duration;
+    result.image.close();
+    if(index===total-1){frameFrozen=true;minElapsed=true;finish();break}
+    await new Promise(function(resolve){setTimeout(resolve,Math.max(20,Math.min(1000,(duration||100000)/1000)))});
+   }
+   decoder.close();
+   return true;
+  }catch(e){if(decoder)try{decoder.close()}catch(_){}console.warn('Frame-by-frame GIF playback unavailable:',e);return false}
+ }
+ function freezeFallback(){
+  if(frameFrozen||!img.isConnected||!img.naturalWidth)return;
+  var c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+  try{c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.style.cssText='display:block;width:100vw;height:100dvh;object-fit:contain';img.replaceWith(c)}catch(e){console.warn('Fallback freeze failed:',e)}
+  frameFrozen=true;minElapsed=true;finish();
  }
  function start(){
   if(started)return;started=true;
-  freezeAtActualLastFrame();
   if(window.__atadentReady&&typeof window.__atadentReady.then==='function'){
    window.__atadentReady.then(function(){appReady=true;finish()},function(){appReady=true;finish()});
   }else if(window.__atadentReadyDone){appReady=true;finish()}
   window.addEventListener('atadent-ready',function(){appReady=true;finish()},{once:true});
+  playOnceAndHoldLast().then(function(ok){if(!ok)setTimeout(freezeFallback,6200)});
  }
  if(img.complete&&img.naturalWidth)start();
- else{
-  img.addEventListener('load',start,{once:true});
-  img.addEventListener('error',function(){minElapsed=true;appReady=true;finish()},{once:true});
- }
+ else{img.addEventListener('load',start,{once:true});img.addEventListener('error',function(){minElapsed=true;appReady=true;finish()},{once:true})}
 })();
 </script>
 
