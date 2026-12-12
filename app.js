@@ -588,11 +588,42 @@ async function treatmentsPage(){
  $('addTreatment').onclick=async()=>{try{if(isDoctor)await doctorTreatmentModal(patients,services,doctors.find(d=>d.profile_id===currentUser.id));else await treatmentModal(patients,doctors,services)}catch(e){console.error('Open treatment form failed:',e);alert('فرم ثبت درمان باز نشد: '+friendlyError(e));}};
   if(profile.role==='manager')document.querySelectorAll('[data-delete-treatment]').forEach(b=>b.onclick=async()=>{
    const t=data.find(x=>x.id===b.dataset.deleteTreatment);if(!t)return;
-   if(!confirm('این درمان به‌طور کامل حذف شود؟ این عملیات قابل بازگشت نیست. اگر برای فاکتور پرداخت یا قسط ثبت شده باشد، سیستم اجازه حذف نمی‌دهد.'))return;
    b.disabled=true;
    try{
-    const r=await sb.rpc('delete_clinic_treatment',{p_treatment_id:t.id});if(r.error)throw r.error;
-    alert('درمان با موفقیت حذف شد.');await treatmentsPage();
+    const impactResult=await sb.rpc('get_clinic_treatment_delete_impact',{p_treatment_id:t.id});
+    if(impactResult.error)throw impactResult.error;
+    const impact=impactResult.data||{};
+    const patientAmount=Number(impact.patient_payment_amount||0);
+    const patientCount=Number(impact.patient_payment_count||0);
+    const ambiguousCount=Number(impact.ambiguous_invoice_payment_count||0);
+    let paymentAction='keep_credit';
+    if(patientAmount>0||patientCount>0){
+     if(ambiguousCount>0){
+      const keep=confirm('برای این درمان/فاکتور پرداخت بیمار ثبت شده است. بخشی از پرداخت به‌طور دقیق به این درمان تخصیص ندارد.\n\nمبلغ شناسایی‌شده: '+money(patientAmount)+'\n\nبا تأیید، درمان حذف و پرداخت‌ها به‌عنوان بستانکاری بیمار حفظ می‌شوند. حذف پرداخت مبهم مجاز نیست. ادامه می‌دهید؟');
+      if(!keep)return;
+     }else{
+      const keep=confirm('برای این درمان '+money(patientAmount)+' پرداخت بیمار ثبت شده است.\n\nOK: درمان حذف شود و پرداخت به‌عنوان بستانکاری بیمار باقی بماند.\nCancel: انتخاب حذف مبلغ پرداخت مرتبط از سوابق پرداخت بیمار.');
+      if(!keep){
+       const remove=confirm('مطمئنید مبلغ پرداخت تخصیص‌یافته به همین درمان حذف شود؟ پرداخت‌های مربوط به درمان‌های دیگر دست‌نخورده می‌مانند.');
+       if(!remove)return;
+       paymentAction='remove_patient_payment';
+      }
+     }
+    }else{
+     let msg='این درمان حذف شود؟ این عملیات قابل بازگشت نیست.';
+     if(Number(impact.insurance_received_amount||0)>0)msg+='\nدریافتی بیمه به‌عنوان سابقه مالی حفظ و از درمان جدا می‌شود.';
+     if(Number(impact.doctor_payout_amount||0)>0||Number(impact.doctor_paid_amount||0)>0)msg+='\nسوابق پرداخت سهم پزشک حفظ می‌شوند.';
+     if(!confirm(msg))return;
+    }
+    const result=await sb.rpc('delete_clinic_treatment',{p_treatment_id:t.id,p_patient_payment_action:paymentAction});
+    if(result.error)throw result.error;
+    const outcome=result.data||{};
+    let done='درمان با موفقیت حذف شد.';
+    if(Number(outcome.patient_credit_preserved||0)>0)done+='\nمبلغ '+money(outcome.patient_credit_preserved)+' به‌عنوان بستانکاری بیمار حفظ شد.';
+    if(Number(outcome.patient_payment_removed||0)>0)done+='\nمبلغ '+money(outcome.patient_payment_removed)+' از پرداخت‌های مرتبط حذف شد.';
+    if(Number(outcome.insurance_receipt_preserved||0)>0)done+='\nدریافتی بیمه حفظ شد.';
+    if(Number(outcome.doctor_payout_preserved||0)>0)done+='\nسابقه پرداخت سهم پزشک حفظ شد.';
+    alert(done);await treatmentsPage();
    }catch(err){alert(friendlyError(err));b.disabled=false;}
   });
  if(!isDoctor)document.querySelectorAll('[data-edit-treatment]').forEach(b=>b.onclick=()=>editTreatmentModal(data.find(t=>t.id===b.dataset.editTreatment),patients,doctors,services,allocations,claims));
