@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atadent-shell-v30';
+const CACHE_NAME = 'atadent-shell-v31';
 const APP_SHELL = [
   './',
   './index.html',
