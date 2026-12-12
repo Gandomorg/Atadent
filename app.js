@@ -363,46 +363,26 @@ async function saveRadiologyParent(handle){
   tx.onerror=()=>{db.close();reject(tx.error||new Error('ذخیره پوشه انتخاب‌شده ناموفق بود.'))};
  });
 }
-async function getRadiologyParent(){
- if(!window.showDirectoryPicker)throw new Error('انتخاب پوشه در این مرورگر پشتیبانی نمی‌شود. از Chrome یا Edge دسکتاپ استفاده کنید.');
- let parent=await getSavedRadiologyParent();
- if(parent){
-  try{
-   let permission=await parent.queryPermission({mode:'readwrite'});
-   if(permission!=='granted')permission=await parent.requestPermission({mode:'readwrite'});
-   if(permission==='granted')return parent;
-  }catch(_){}
- }
- parent=await window.showDirectoryPicker({mode:'readwrite'});
- await saveRadiologyParent(parent);
- return parent;
-}
+async function getRadiologyParent(){return null}
 async function openRadiologyLocalFile(relativePath,fileName){
- const parent=await getRadiologyParent();
- const root=await parent.getDirectoryHandle('Atadent-Radiology');
- const parts=String(relativePath||'').split('/').filter(Boolean);
- if(parts.length!==2)throw new Error('مسیر ذخیره‌شده معتبر نیست.');
- const folder=await root.getDirectoryHandle(parts[0]);
- const handle=await folder.getFileHandle(parts[1]);
- const file=await handle.getFile();
- const url=URL.createObjectURL(file);
- const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.click();
- setTimeout(()=>URL.revokeObjectURL(url),60000);
+ const path=String(relativePath||'');
+ if(path.includes('/')&&path.split('/')[0].length===36){
+  const {data,error}=await sb.storage.from('patient-radiology').createSignedUrl(path,300);
+  if(error)throw error;
+  window.open(data.signedUrl,'_blank','noopener');
+  return;
+ }
+ throw new Error('این تصویر با روش ذخیره‌سازی قدیمی روی دستگاه ذخیره شده است؛ برای مشاهده آن باید از همان دستگاه قبلی استفاده کنید.');
 }
-async function saveRadiologyLocalFile(patient,file,parent){
- if(!patient.national_code)throw new Error('برای ذخیره تصویر، ابتدا کد ملی بیمار را در پرونده ثبت کنید.');
- parent=parent||await getRadiologyParent();
- const root=await parent.getDirectoryHandle('Atadent-Radiology',{create:true});
- const code=String(patient.national_code).replace(/[^0-9]/g,'');
- if(!code)throw new Error('کد ملی بیمار معتبر نیست.');
- const folder=await root.getDirectoryHandle(code,{create:true});
- const original=String(file.name||'radiology-image').replace(/[\\:*?"<>|]/g,'_').replace(/\//g,'_');
- const dot=original.lastIndexOf('.'),base=dot>0?original.slice(0,dot):original,ext=dot>0?original.slice(dot):'';
- let name=original,n=1;
- while(true){try{await folder.getFileHandle(name);name=base+'-'+(++n)+ext}catch(_){break}}
- const handle=await folder.getFileHandle(name,{create:true});
- const writable=await handle.createWritable();await writable.write(file);await writable.close();
- return {file_name:name,relative_path:code+'/'+name};
+async function saveRadiologyLocalFile(patient,file){
+ if(!patient.id)throw new Error('شناسه بیمار معتبر نیست.');
+ if(!file.type.startsWith('image/'))throw new Error('فقط فایل تصویری قابل انتخاب است.');
+ if(file.size>10*1024*1024)throw new Error('حجم تصویر نباید بیشتر از ۱۰ مگابایت باشد.');
+ const safe=String(file.name||'radiology-image').replace(/[^a-zA-Z0-9._-]/g,'_');
+ const path=patient.id+'/'+Date.now()+'-'+safe;
+ const {error}=await sb.storage.from('patient-radiology').upload(path,file,{contentType:file.type,upsert:false});
+ if(error)throw error;
+ return {file_name:file.name||safe,relative_path:path};
 }
 async function openPatientFile(id){
  const p=(cache.patients||[]).find(x=>x.id===id);if(!p){alert('اطلاعات بیمار در حافظه صفحه پیدا نشد. صفحه بیماران را تازه‌سازی کنید.');return;}
@@ -426,14 +406,12 @@ async function openPatientFile(id){
   $('radFileInput').onchange=async e=>{
    const files=[...(e.target.files||[])];if(!files.length)return;
    try{
-    const parent=await getRadiologyParent();
     for(const file of files){
-     if(!file.type.startsWith('image/'))throw new Error('فقط فایل تصویری قابل انتخاب است.');
-     const saved=await saveRadiologyLocalFile(p,file,parent);
+     const saved=await saveRadiologyLocalFile(p,file);
      const r=await sb.from('patient_radiology').insert({patient_id:id,source_type:'uploaded',title:file.name,file_name:saved.file_name,relative_path:saved.relative_path,created_by:currentUser.id});
      if(r.error)throw r.error;
     }
-    alert('تصاویر در پوشه Atadent-Radiology ذخیره و مسیر آن‌ها در پرونده ثبت شد.');
+    alert('تصاویر با موفقیت در فضای امن آتادنت ذخیره شدند.');
     await openPatientFile(id);
    }catch(err){if(err?.name!=='AbortError')alert(friendlyError(err))}
    finally{e.target.value=''}
