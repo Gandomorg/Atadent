@@ -325,17 +325,17 @@ async function dashboard(){
   '<div class="notice">مبالغ به تومان هستند. درآمد بر اساس دریافت‌های ثبت‌شده و هزینه‌ها بر اساس هزینه‌های ثبت‌شده کلینیک محاسبه می‌شوند.</div>';
 }
 async function patientsPage(){
- const isDoctor=profile.role==='doctor';
- const [data,insuranceCompanies,creditRows]=await Promise.all([query('patients','*',{order:'created_at'}),query('insurance_companies','id,name'),isDoctor?Promise.resolve([]):query('patient_unapplied_credits','*')]);cache.patients=data;cache.insuranceCompanies=insuranceCompanies;
+ const isDoctor=profile.role==='doctor',canSeeCredits=profile.role==='manager';
+ const [data,insuranceCompanies,creditRows]=await Promise.all([query('patients','*',{order:'created_at'}),query('insurance_companies','id,name'),canSeeCredits?query('patient_unapplied_credits','*'):Promise.resolve([])]);cache.patients=data;cache.insuranceCompanies=insuranceCompanies;
  let balances=[];
  if(!isDoctor)balances=await query('patient_invoice_balances','*');
  const insuranceName=id=>insuranceCompanies.find(i=>i.id===id)?.name||'—';
  const rows=data.map(x=>{
   const due=isDoctor?null:balances.filter(b=>b.patient_id===x.id).reduce((sum,b)=>sum+Number(b.patient_balance||0),0);
-  const credit=isDoctor?null:(creditRows||[]).filter(v=>v.patient_id===x.id).reduce((sum,v)=>sum+Number(v.credit_balance||0),0);
-  return `<tr data-open-patient="${x.id}" style="cursor:pointer" title="برای مشاهده سوابق درمانی انتخاب کنید"><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.national_code||'—')}</td><td>${esc(insuranceName(x.primary_insurance_id))}</td><td>${esc(insuranceName(x.supplementary_insurance_id))}</td>${isDoctor?'':`<td>${money(due)}</td><td>${money(credit)}</td>`}<td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" data-open-patient="${x.id}">پرونده</button>${isDoctor?'':` <button class="btn ghost small" data-edit-patient="${x.id}">ویرایش</button>`}</td></tr>`;
+  const credit=canSeeCredits?(creditRows||[]).filter(v=>v.patient_id===x.id).reduce((sum,v)=>sum+Number(v.credit_balance||0),0):null;
+  return `<tr data-open-patient="${x.id}" style="cursor:pointer" title="برای مشاهده سوابق درمانی انتخاب کنید"><td>${esc(x.full_name)}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.national_code||'—')}</td><td>${esc(insuranceName(x.primary_insurance_id))}</td><td>${esc(insuranceName(x.supplementary_insurance_id))}</td>${isDoctor?'':`<td>${money(due)}</td>${canSeeCredits?`<td>${money(credit)}</td>`:''}`}<td>${dateFa(x.created_at)}</td><td><button class="btn secondary small" data-open-patient="${x.id}">پرونده</button>${isDoctor?'':` <button class="btn ghost small" data-edit-patient="${x.id}">ویرایش</button>`}</td></tr>`;
  }).join('');
- const headers=isDoctor?['نام بیمار','تلفن','کد ملی','بیمه اصلی','بیمه تکمیلی','تاریخ ثبت','پرونده']:['نام بیمار','تلفن','کد ملی','بیمه اصلی','بیمه تکمیلی','مانده بدهی','بستانکاری','تاریخ ثبت','عملیات'];
+ const headers=isDoctor?['نام بیمار','تلفن','کد ملی','بیمه اصلی','بیمه تکمیلی','تاریخ ثبت','پرونده']:['نام بیمار','تلفن','کد ملی','بیمه اصلی','بیمه تکمیلی','مانده بدهی',...(canSeeCredits?['بستانکاری']:[]),'تاریخ ثبت','عملیات'];
  $('pageContent').innerHTML=head('پرونده بیماران',isDoctor?'پرونده بیماران تخصیص‌یافته به شما و سوابق درمانی آن‌ها.':'پرونده، سوابق پزشکی، مانده بدهی و بستانکاری هر بیمار.',isDoctor?'':`<button class="btn" id="addPatient">＋ بیمار جدید</button>`)+panel('فهرست بیماران',table(headers,rows),`<input class="search" id="tableSearch" placeholder="جستجوی نام، بخشی از نام، کد ملی یا تلفن…">`);
  if(!isDoctor)$('addPatient').onclick=()=>patientModal();
  const openFile=id=>{openPatientFile(id).catch(err=>{console.error('openPatientFile failed:',err);alert('خطا در باز کردن پرونده: '+friendlyError(err));});};
